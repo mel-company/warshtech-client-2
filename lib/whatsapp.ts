@@ -44,3 +44,53 @@ export function maintenanceWhatsappMessage(input: {
     input.when,
   ].join("\n");
 }
+
+export function purchaseOrderWhatsappMessage(input: {
+  workshopName?: string;
+  poNumber: string;
+  supplierName: string;
+  items: Array<{ name: string; qty: number; unit: string; unitCost?: number }>;
+  totalAmount?: number;
+  currency?: string;
+  expectedDate?: string;
+  notes?: string;
+}): string {
+  const lines = [
+    `طلب توريد بضاعة - ${input.workshopName || "الورشة"}`,
+    `رقم الأمر: ${input.poNumber}`,
+    `السادة: ${input.supplierName}`,
+    `--- الأصناف المطلوبة ---`,
+    ...input.items.map(
+      (item, idx) =>
+        `${idx + 1}. ${item.name} — الكمية: ${item.qty} (${item.unit})${
+          item.unitCost ? ` × ${item.unitCost}` : ""
+        }`,
+    ),
+  ];
+  if (input.totalAmount && input.currency) {
+    lines.push(`الإجمالي التقديري: ${input.totalAmount.toLocaleString()} ${input.currency}`);
+  }
+  if (input.expectedDate) {
+    lines.push(`موعد التسليم المطلوب: ${input.expectedDate}`);
+  }
+  if (input.notes) {
+    lines.push(`ملاحظات: ${input.notes}`);
+  }
+  lines.push("يرجى تأكيد التوفر وموعد الإرسال. شكراً لكم.");
+  return lines.join("\n");
+}
+
+export function poFollowUpWhatsappMessage(input: {
+  workshopName?: string;
+  poNumber: string;
+  supplierName: string;
+  stageLabel: string;
+}): string {
+  return [
+    `متابعة أمر شراء (${input.poNumber})`,
+    `من: ${input.workshopName || "الورشة"}`,
+    `إلى: ${input.supplierName}`,
+    `الحالة الحالية: ${input.stageLabel}`,
+    `يرجى تزويدنا بآخر تحديث حول الشحنة وموعد الوصول.`,
+  ].join("\n");
+}

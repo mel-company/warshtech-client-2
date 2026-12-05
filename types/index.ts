@@ -503,3 +503,199 @@ export interface CountryConfig {
   flag: string
   example: string
 }
+
+// -----------------------------------------------------------------------------
+// Warehouse & Purchasing Types (World-Class Inventory ERP)
+// -----------------------------------------------------------------------------
+
+export interface ProductExtendedMeta {
+  productId: string
+  category?: string
+  brand?: string
+  originCountry?: string
+  storageLocation?: string
+  leadTimeDays?: number
+  reorderQty?: number
+  preferredSupplierId?: string
+  alternativeProductIds?: string[]
+  lastRestockedAt?: string
+  updatedAt: string
+}
+
+export type SupplierPaymentTerms = 'CASH' | 'NET_15' | 'NET_30' | 'NET_60'
+export type SupplierCategory = 'oils' | 'filters' | 'parts' | 'chemicals' | 'general'
+
+export interface Supplier {
+  id: string
+  name: string
+  contactName?: string
+  phone: string
+  whatsapp?: string
+  email?: string
+  address?: string
+  category: SupplierCategory
+  paymentTerms: SupplierPaymentTerms
+  leadTimeDays: number
+  rating: number
+  onTimeRate: number
+  qualityScore: number
+  notes?: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SupplierFormData {
+  name: string
+  contactName?: string
+  phone: string
+  whatsapp?: string
+  email?: string
+  address?: string
+  category: SupplierCategory
+  paymentTerms: SupplierPaymentTerms
+  leadTimeDays: number
+  rating: number
+  onTimeRate: number
+  qualityScore: number
+  notes?: string
+  isActive: boolean
+}
+
+export interface SupplierProductPrice {
+  id: string
+  supplierId: string
+  productId: string
+  unitCost: number
+  minOrderQty: number
+  leadTimeDays: number
+  notes?: string
+  updatedAt: string
+}
+
+export type PurchaseOrderStage =
+  | 'REQUEST'
+  | 'APPROVED'
+  | 'SENT'
+  | 'CONFIRMED'
+  | 'IN_TRANSIT'
+  | 'PARTIAL'
+  | 'RECEIVED'
+  | 'CANCELLED'
+
+export type PurchaseOrderPaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID'
+
+export interface PurchaseOrderItem {
+  productId: string
+  productName: string
+  barcode?: string
+  unit: ProductUnit
+  orderedQty: number
+  receivedQty: number
+  unitCost: number
+  totalCost: number
+}
+
+export interface PurchaseOrderEvent {
+  id: string
+  stage: PurchaseOrderStage
+  actorName: string
+  actorRole: 'WAREHOUSE' | 'MANAGEMENT' | 'SUPPLIER' | 'SYSTEM'
+  note: string
+  createdAt: string
+}
+
+export interface PurchaseOrder {
+  id: string
+  poNumber: string
+  stage: PurchaseOrderStage
+  supplierId: string
+  supplierName: string
+  supplierPhone: string
+  branchId?: string | null
+  requestedBy: string
+  approvedBy?: string
+  expectedDeliveryDate?: string
+  sentVia?: 'WHATSAPP' | 'MANUAL' | 'PDF'
+  items: PurchaseOrderItem[]
+  subtotal: number
+  discount: number
+  totalAmount: number
+  paidAmount: number
+  paymentStatus: PurchaseOrderPaymentStatus
+  notes?: string
+  timeline: PurchaseOrderEvent[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SupplierPayment {
+  id: string
+  supplierId: string
+  purchaseOrderId?: string
+  poNumber?: string
+  amount: number
+  method: 'CASH' | 'TRANSFER' | 'CARD' | 'CHECK'
+  reference?: string
+  notes?: string
+  paidBy: string
+  paidAt: string
+}
+
+export type StockMovementType =
+  | 'IN_PURCHASE'
+  | 'OUT_SALE'
+  | 'ADJUST_COUNT'
+  | 'ADJUST_MANUAL'
+  | 'DAMAGE'
+  | 'RETURN_IN'
+  | 'TRANSFER'
+
+export interface StockMovement {
+  id: string
+  productId: string
+  productName: string
+  barcode?: string
+  type: StockMovementType
+  qtyDelta: number
+  previousStock: number
+  newStock: number
+  unitCost: number
+  referenceType?: 'PO' | 'INVOICE' | 'COUNT' | 'MANUAL'
+  referenceId?: string
+  referenceLabel?: string
+  location?: string
+  notes?: string
+  performedBy: string
+  createdAt: string
+}
+
+export type StockCountType = 'PERIODIC' | 'SURPRISE' | 'CYCLE'
+export type StockCountStatus = 'DRAFT' | 'COMPLETED'
+
+export interface StockCountItem {
+  productId: string
+  productName: string
+  barcode?: string
+  unit: ProductUnit
+  storageLocation?: string
+  systemStock: number
+  countedStock: number
+  variance: number
+  unitCost: number
+  varianceValue: number
+  reason?: string
+}
+
+export interface StockCount {
+  id: string
+  countNumber: string
+  type: StockCountType
+  status: StockCountStatus
+  performedBy: string
+  notes?: string
+  items: StockCountItem[]
+  totalVarianceValue: number
+  createdAt: string
+  completedAt?: string
+}

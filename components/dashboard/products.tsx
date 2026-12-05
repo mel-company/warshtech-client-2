@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Plus,
   Search,
@@ -13,15 +14,35 @@ import {
   Barcode,
   Info,
   Box,
+  LayoutGrid,
+  Table as TableIcon,
+  MapPin,
+  Factory,
+  Globe,
+  Warehouse,
+  Truck,
+  ArrowRightLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
-import type { Product, ProductUnit, ProductFormData } from "@/types";
+import type {
+  Product,
+  ProductUnit,
+  ProductFormData,
+  ProductExtendedMeta,
+  Supplier,
+} from "@/types";
 import apiClient, { uploadFile } from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
+import {
+  getProductMetaMap,
+  saveProductMeta,
+  getSuppliers,
+  WAREHOUSE_UPDATED_EVENT,
+} from "@/lib/warehouse-api";
 import { X, Upload, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +50,14 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -110,15 +139,23 @@ function isMinMarginValid(
 // Product Form Component
 // =============================================================================
 
+type ProductMetaInput = Omit<ProductExtendedMeta, "productId" | "updatedAt">;
+
 interface ProductFormProps {
   product?: Product;
-  onSubmit: (data: ProductFormData) => void;
+  initialMeta?: ProductExtendedMeta;
+  allProducts: Product[];
+  suppliers: Supplier[];
+  onSubmit: (data: ProductFormData, meta: ProductMetaInput) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
 
 function ProductForm({
   product,
+  initialMeta,
+  allProducts,
+  suppliers,
   onSubmit,
   onCancel,
   isLoading,
@@ -156,6 +193,15 @@ function ProductForm({
     minStock: Number(product?.minStock) || 0,
     barcode: product?.barcode || "",
     description: product?.description || "",
+  });
+  const [meta, setMeta] = React.useState<ProductMetaInput>({
+    category: initialMeta?.category || "",
+    brand: initialMeta?.brand || "",
+    originCountry: initialMeta?.originCountry || "",
+    storageLocation: initialMeta?.storageLocation || "",
+    leadTimeDays: initialMeta?.leadTimeDays ?? 3,
+    preferredSupplierId: initialMeta?.preferredSupplierId || "",
+    alternativeProductIds: initialMeta?.alternativeProductIds || [],
   });
   const [isUploading, setIsUploading] = React.useState(false);
 
@@ -372,10 +418,13 @@ function ProductForm({
       }
     }
 
-    onSubmit({
-      ...formData,
-      minPrice: minPriceEnabled ? formData.minPrice : formData.salePrice,
-    });
+    onSubmit(
+      {
+        ...formData,
+        minPrice: minPriceEnabled ? formData.minPrice : formData.salePrice,
+      },
+      meta,
+    );
   };
 
   const units: ProductUnit[] = [
@@ -692,6 +741,136 @@ function ProductForm({
         </div>
       </div>
 
+      {/* Extended Item Card Metadata (Warehouse & Supply Chain) */}
+      <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+        <p className="text-sm font-semibold">بطاقة المادة التفصيلية (المخزن والتوريد)</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="meta-category">{t.products.category}</Label>
+            <Input
+              id="meta-category"
+              value={meta.category || ""}
+              onChange={(e) =>
+                setMeta((prev) => ({ ...prev, category: e.target.value }))
+              }
+              placeholder={t.products.categoryPlaceholder}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="meta-brand">{t.products.brand}</Label>
+            <Input
+              id="meta-brand"
+              value={meta.brand || ""}
+              onChange={(e) =>
+                setMeta((prev) => ({ ...prev, brand: e.target.value }))
+              }
+              placeholder={t.products.brandPlaceholder}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="meta-origin">{t.products.originCountry}</Label>
+            <Input
+              id="meta-origin"
+              value={meta.originCountry || ""}
+              onChange={(e) =>
+                setMeta((prev) => ({ ...prev, originCountry: e.target.value }))
+              }
+              placeholder={t.products.originCountryPlaceholder}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="meta-location">{t.products.storageLocation}</Label>
+            <Input
+              id="meta-location"
+              value={meta.storageLocation || ""}
+              onChange={(e) =>
+                setMeta((prev) => ({
+                  ...prev,
+                  storageLocation: e.target.value,
+                }))
+              }
+              placeholder={t.products.storageLocationPlaceholder}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="meta-leadTime">{t.products.leadTimeDays}</Label>
+            <Input
+              id="meta-leadTime"
+              type="number"
+              min={1}
+              value={meta.leadTimeDays ?? 3}
+              onChange={(e) =>
+                setMeta((prev) => ({
+                  ...prev,
+                  leadTimeDays: parseInt(e.target.value) || 1,
+                }))
+              }
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>{t.products.preferredSupplier}</Label>
+            <Select
+              value={meta.preferredSupplierId || "none"}
+              onValueChange={(value) =>
+                setMeta((prev) => ({
+                  ...prev,
+                  preferredSupplierId: value === "none" ? "" : value,
+                }))
+              }
+            >
+              <SelectTrigger dir="rtl" className="w-full">
+                <SelectValue placeholder="اختر المورد المفضل" />
+              </SelectTrigger>
+              <SelectContent dir="rtl">
+                <SelectItem value="none">بدون مورد محدد</SelectItem>
+                {suppliers.map((sup) => (
+                  <SelectItem key={sup.id} value={sup.id}>
+                    {sup.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {allProducts.filter((p) => p.id !== product?.id).length > 0 && (
+          <div className="space-y-2">
+            <Label>{t.products.alternatives}</Label>
+            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto rounded-md border bg-background p-2">
+              {allProducts
+                .filter((p) => p.id !== product?.id)
+                .map((alt) => {
+                  const selected = (meta.alternativeProductIds || []).includes(
+                    alt.id,
+                  );
+                  return (
+                    <Button
+                      key={alt.id}
+                      type="button"
+                      size="sm"
+                      variant={selected ? "default" : "outline"}
+                      className="h-7 text-xs"
+                      onClick={() =>
+                        setMeta((prev) => {
+                          const current = prev.alternativeProductIds || [];
+                          return {
+                            ...prev,
+                            alternativeProductIds: selected
+                              ? current.filter((id) => id !== alt.id)
+                              : [...current, alt.id],
+                          };
+                        })
+                      }
+                    >
+                      {alt.name}
+                    </Button>
+                  );
+                })}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Actions */}
       <div className="flex gap-2 pt-4">
         <Button type="submit" className="flex-1" disabled={isLoading}>
@@ -711,12 +890,19 @@ function ProductForm({
 
 interface ProductCardProps {
   product: Product;
+  meta?: ProductExtendedMeta;
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
   canWrite: boolean;
 }
 
-function ProductCard({ product, onEdit, onDelete, canWrite }: ProductCardProps) {
+function ProductCard({
+  product,
+  meta,
+  onEdit,
+  onDelete,
+  canWrite,
+}: ProductCardProps) {
   const { t } = useTranslation();
 
   const getStockStatus = () => {
@@ -728,6 +914,10 @@ function ProductCard({ product, onEdit, onDelete, canWrite }: ProductCardProps) 
   };
 
   const stockStatus = getStockStatus();
+  const margin = marginFromPrices(
+    Number(product.costPrice),
+    Number(product.salePrice),
+  );
 
   return (
     <Card className="card-hover group relative">
@@ -786,14 +976,49 @@ function ProductCard({ product, onEdit, onDelete, canWrite }: ProductCardProps) 
           </div>
         </div>
 
-        <div className="mt-4 text-sm">
-          <p className="text-muted-foreground text-xs">
-            {t.products.salePrice}
-          </p>
-          <p className="font-semibold text-primary">
-            {product.salePrice} {t.currency.symbol}
-          </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div>
+            <p className="text-muted-foreground text-xs">
+              {t.products.salePrice}
+            </p>
+            <p className="font-semibold text-primary">
+              {product.salePrice} {t.currency.symbol}
+            </p>
+          </div>
+          {margin > 0 && (
+            <Badge variant="outline" className="text-[10px]">
+              ربح {margin}%
+            </Badge>
+          )}
         </div>
+
+        {(meta?.category || meta?.brand || meta?.storageLocation || meta?.originCountry) && (
+          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+            {meta.category && (
+              <Badge variant="secondary" className="text-[10px] font-normal">
+                {meta.category}
+              </Badge>
+            )}
+            {meta.brand && (
+              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
+                <Factory className="size-3" />
+                {meta.brand}
+              </span>
+            )}
+            {meta.originCountry && (
+              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
+                <Globe className="size-3" />
+                {meta.originCountry}
+              </span>
+            )}
+            {meta.storageLocation && (
+              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
+                <MapPin className="size-3" />
+                {meta.storageLocation}
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="mt-4 flex items-center justify-between">
           <Badge
@@ -843,11 +1068,24 @@ export function ProductsPage() {
   >();
   const [isLoading, setIsLoading] = React.useState(false);
   const [isFetching, setIsFetching] = React.useState(true);
+  const [metaMap, setMetaMap] = React.useState<Record<string, ProductExtendedMeta>>({});
+  const [suppliers, setSuppliers] = React.useState<Supplier[]>([]);
+  const [selectedCategory, setSelectedCategory] = React.useState<string>("all");
+
+  const loadWarehouseMeta = React.useCallback(() => {
+    setMetaMap(getProductMetaMap());
+    setSuppliers(getSuppliers());
+  }, []);
 
   // Fetch products on mount
   React.useEffect(() => {
     fetchProducts();
-  }, []);
+    loadWarehouseMeta();
+    window.addEventListener(WAREHOUSE_UPDATED_EVENT, loadWarehouseMeta);
+    return () => {
+      window.removeEventListener(WAREHOUSE_UPDATED_EVENT, loadWarehouseMeta);
+    };
+  }, [loadWarehouseMeta]);
 
   const fetchProducts = async () => {
     try {
@@ -867,14 +1105,25 @@ export function ProductsPage() {
   const filteredProducts = React.useMemo(() => {
     let result = products;
 
-    // Filter by search
+    // Filter by search (including brand, category, location, barcode)
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
-      result = result.filter(
-        (p) =>
+      result = result.filter((p) => {
+        const meta = metaMap[p.id];
+        return (
           p.name.toLowerCase().includes(query) ||
           p.barcode?.toLowerCase().includes(query) ||
-          p.description?.toLowerCase().includes(query),
+          p.description?.toLowerCase().includes(query) ||
+          meta?.brand?.toLowerCase().includes(query) ||
+          meta?.category?.toLowerCase().includes(query) ||
+          meta?.storageLocation?.toLowerCase().includes(query)
+        );
+      });
+    }
+
+    if (selectedCategory !== "all") {
+      result = result.filter(
+        (p) => (metaMap[p.id]?.category || "") === selectedCategory,
       );
     }
 
@@ -892,7 +1141,16 @@ export function ProductsPage() {
     }
 
     return result;
-  }, [products, searchQuery, filterStatus]);
+  }, [products, searchQuery, filterStatus, selectedCategory, metaMap]);
+
+  const categories = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const p of products) {
+      const cat = metaMap[p.id]?.category?.trim();
+      if (cat) set.add(cat);
+    }
+    return [...set];
+  }, [products, metaMap]);
 
   const stats = React.useMemo(() => {
     const inStock = products.filter((p) => p.stock > p.minStock).length;
@@ -922,17 +1180,29 @@ export function ProductsPage() {
     setIsDeleteOpen(true);
   };
 
-  const handleSubmit = async (data: ProductFormData) => {
+  const handleSubmit = async (
+    data: ProductFormData,
+    meta: ProductMetaInput,
+  ) => {
     setIsLoading(true);
     try {
+      let savedProduct: Product;
       if (editingProduct) {
-        await apiClient.patch(`/products/${editingProduct.id}`, data);
+        savedProduct = await apiClient.patch<Product>(
+          `/products/${editingProduct.id}`,
+          data,
+        );
         toast.success(t.messages.success.updated);
       } else {
-        await apiClient.post("/products", data);
+        savedProduct = await apiClient.post<Product>("/products", data);
         toast.success(t.messages.success.created);
       }
+      const targetId = savedProduct?.id || editingProduct?.id;
+      if (targetId) {
+        saveProductMeta(targetId, meta);
+      }
       await fetchProducts();
+      loadWarehouseMeta();
       setIsFormOpen(false);
       setEditingProduct(undefined);
     } catch (error) {
@@ -962,14 +1232,30 @@ export function ProductsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold">{t.products.title}</h2>
-          <p className="text-muted-foreground">إدارة المنتجات والمخزون</p>
+          <p className="text-muted-foreground">
+            بطاقات المواد التفصيلية، التسعير، الباركود ومواقع التخزين
+          </p>
         </div>
-        {canWrite && (
-          <Button onClick={handleAddNew}>
-            <Plus className="ml-1 size-4" />
-            {t.products.addNew}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/warehouse">
+              <Warehouse className="ml-1 size-4" />
+              {t.nav.warehouse}
+            </Link>
           </Button>
-        )}
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/purchasing">
+              <Truck className="ml-1 size-4" />
+              {t.nav.purchasing}
+            </Link>
+          </Button>
+          {canWrite && (
+            <Button onClick={handleAddNew}>
+              <Plus className="ml-1 size-4" />
+              {t.products.addNew}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Stats */}
@@ -1027,30 +1313,72 @@ export function ProductsPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative max-w-sm">
-          <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder={t.products.searchPlaceholder}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pr-9"
-          />
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder={t.products.searchPlaceholder}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pr-9"
+            />
+          </div>
+          {categories.length > 0 && (
+            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder={t.products.category} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t.labels.all}</SelectItem>
+                {categories.map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    {cat}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
 
-        <Tabs
-          value={filterStatus}
-          onValueChange={(v) => setFilterStatus(v as typeof filterStatus)}
-        >
-          <TabsList>
-            <TabsTrigger value="all">{t.labels.all}</TabsTrigger>
-            <TabsTrigger value="in-stock">{t.products.inStock}</TabsTrigger>
-            <TabsTrigger value="low-stock">{t.products.lowStock}</TabsTrigger>
-            <TabsTrigger value="out-of-stock">
-              {t.products.outOfStock}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex flex-wrap items-center gap-2">
+          <Tabs
+            value={filterStatus}
+            onValueChange={(v) => setFilterStatus(v as typeof filterStatus)}
+          >
+            <TabsList>
+              <TabsTrigger value="all">{t.labels.all}</TabsTrigger>
+              <TabsTrigger value="in-stock">{t.products.inStock}</TabsTrigger>
+              <TabsTrigger value="low-stock">{t.products.lowStock}</TabsTrigger>
+              <TabsTrigger value="out-of-stock">
+                {t.products.outOfStock}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <div className="flex items-center rounded-md border p-0.5">
+            <Button
+              type="button"
+              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              size="icon"
+              className="size-8"
+              onClick={() => setViewMode("grid")}
+              title={t.products.gridView}
+            >
+              <LayoutGrid className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant={viewMode === "table" ? "secondary" : "ghost"}
+              size="icon"
+              className="size-8"
+              onClick={() => setViewMode("table")}
+              title={t.products.tableView}
+            >
+              <TableIcon className="size-4" />
+            </Button>
+          </div>
+        </div>
       </div>
 
       {/* Products Grid */}
@@ -1083,18 +1411,111 @@ export function ProductsPage() {
             )}
           </CardContent>
         </Card>
-      ) : (
+      ) : viewMode === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredProducts.map((product) => (
             <ProductCard
               key={product.id}
               product={product}
+              meta={metaMap[product.id]}
               onEdit={handleEdit}
               onDelete={handleDelete}
               canWrite={canWrite}
             />
           ))}
         </div>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t.products.name}</TableHead>
+                  <TableHead>{t.products.category}</TableHead>
+                  <TableHead>{t.products.storageLocation}</TableHead>
+                  <TableHead>{t.products.costPrice}</TableHead>
+                  <TableHead>{t.products.salePrice}</TableHead>
+                  <TableHead>{t.products.stock}</TableHead>
+                  <TableHead className="text-left">{t.table.actions}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredProducts.map((product) => {
+                  const meta = metaMap[product.id];
+                  const margin = marginFromPrices(
+                    Number(product.costPrice),
+                    Number(product.salePrice),
+                  );
+                  return (
+                    <TableRow key={product.id}>
+                      <TableCell>
+                        <div className="font-medium">{product.name}</div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          {meta?.brand && <span>{meta.brand}</span>}
+                          {product.barcode && (
+                            <span dir="ltr">{product.barcode}</span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>{meta?.category || "—"}</TableCell>
+                      <TableCell>{meta?.storageLocation || "—"}</TableCell>
+                      <TableCell>
+                        {Number(product.costPrice).toLocaleString()}{" "}
+                        {t.currency.symbol}
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium text-primary">
+                          {Number(product.salePrice).toLocaleString()}{" "}
+                          {t.currency.symbol}
+                        </div>
+                        {margin > 0 && (
+                          <div className="text-[11px] text-muted-foreground">
+                            {margin}%
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            product.stock === 0
+                              ? "destructive"
+                              : product.stock <= product.minStock
+                                ? "secondary"
+                                : "default"
+                          }
+                        >
+                          {product.stock} / {product.minStock}{" "}
+                          {t.products.units[product.unit]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {canWrite && (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEdit(product)}
+                            >
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive"
+                              onClick={() => handleDelete(product)}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
 
       {/* Form Modal */}
@@ -1105,11 +1526,14 @@ export function ProductsPage() {
         description={
           editingProduct ? "تعديل بيانات المنتج" : "إضافة منتج جديد للمخزون"
         }
-        className="sm:max-w-[600px]"
+        className="sm:max-w-[680px]"
         dismissible={false}
       >
         <ProductForm
           product={editingProduct}
+          initialMeta={editingProduct ? metaMap[editingProduct.id] : undefined}
+          allProducts={products}
+          suppliers={suppliers}
           onSubmit={handleSubmit}
           onCancel={() => setIsFormOpen(false)}
           isLoading={isLoading}
