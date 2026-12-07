@@ -165,7 +165,7 @@ export function AppSidebar() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="cursor-pointer text-destructive focus:text-destructive"
-                  onClick={logout}
+                  onClick={() => logout()}
                 >
                   <LogOut className="ml-2 size-4" />
                   {t.nav.logout}

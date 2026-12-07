@@ -57,7 +57,7 @@ export function StaffLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   React.useEffect(() => {
-    if (isLoading || !user) return;
+    if (isLoading) return;
     if (!user) {
       router.replace("/user-login");
       return;
@@ -173,7 +173,7 @@ export function StaffLayout({ children }: { children: React.ReactNode }) {
               </Avatar>
               <span className="text-sm font-medium">{user.name}</span>
             </div>
-            <Button variant="outline" size="sm" onClick={logout}>
+            <Button variant="outline" size="sm" onClick={() => logout("/user-login")}>
               <LogOut className="size-4 sm:ms-1" />
               <span className="hidden sm:inline">{t.nav.logout}</span>
             </Button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Building2, GitBranch } from "lucide-react";
+import { Building2, CheckCircle2, AlertCircle, GitBranch } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { apiClient } from "@/lib/api";
 import {
@@ -38,6 +38,9 @@ export function WorkshopAccessFields({
 }) {
   const [locked, setLocked] = useState(false);
   const [workshop, setWorkshop] = useState<PublicWorkshop | null>(null);
+  const [lookupStatus, setLookupStatus] = useState<
+    "idle" | "loading" | "found" | "not_found"
+  >("idle");
   const branchRef = useRef(branchId);
   branchRef.current = branchId;
 
@@ -58,16 +61,19 @@ export function WorkshopAccessFields({
     const key = tenantId.trim().toLowerCase();
     if (!/^[a-z0-9-]+$/.test(key)) {
       setWorkshop(null);
+      setLookupStatus("idle");
       onBranchCount?.(0);
       return;
     }
 
     let cancelled = false;
+    setLookupStatus("loading");
     const timer = window.setTimeout(async () => {
       try {
         const data = await apiClient.get<PublicWorkshop>(`/workshops/${key}`);
         if (cancelled) return;
         setWorkshop(data);
+        setLookupStatus("found");
         const branches = data.branches ?? [];
         onBranchCount?.(branches.length);
         const current = branchRef.current;
@@ -79,6 +85,7 @@ export function WorkshopAccessFields({
       } catch {
         if (!cancelled) {
           setWorkshop(null);
+          setLookupStatus("not_found");
           onBranchCount?.(0);
         }
       }
@@ -111,7 +118,26 @@ export function WorkshopAccessFields({
               autoComplete="organization"
             />
           </div>
-          <p className="text-xs text-muted-foreground">{t("auth.tenantHint")}</p>
+          {lookupStatus === "found" && workshop ? (
+            <p className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{workshop.name}</span>
+            </p>
+          ) : lookupStatus === "not_found" && tenantId.trim().length >= 2 ? (
+            <p className="flex items-center gap-1.5 text-xs text-destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>{t("auth.workshopNotFound")}</span>
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("auth.tenantHint")}</p>
+          )}
+        </div>
+      )}
+
+      {locked && workshop && (
+        <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+          <Building2 className="h-4 w-4 shrink-0 text-primary" />
+          <span className="font-medium truncate">{workshop.name}</span>
         </div>
       )}
 

@@ -22,6 +22,13 @@ import {
   UserCog,
   FileText,
   Lock,
+  KeyRound,
+  Copy,
+  Check,
+  RefreshCw,
+  Link2,
+  AlertTriangle,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -36,6 +43,7 @@ import type {
   Permission,
 } from "@/types";
 import apiClient from "@/lib/api";
+import { workshopUrl } from "@/lib/workshop-host";
 import { useBranch } from "@/components/dashboard/branch-context";
 import { ALL_BRANCHES } from "@/lib/branch";
 import { Button } from "@/components/ui/button";
@@ -218,21 +226,54 @@ function _LegacyPermissionGridUnused({
 }
 
 // =============================================================================
+// Helpers
+// =============================================================================
+
+function generateRandomPassword(length = 8): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  let result = "";
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
+function getUserLoginUrl(subdomain?: string): string {
+  if (typeof window === "undefined") return "/user-login";
+  const host = window.location.host;
+  if (subdomain && !host.startsWith(`${subdomain}.`)) {
+    const protocol = window.location.protocol;
+    const targetHost = workshopUrl(subdomain);
+    if (targetHost) {
+      return `${protocol}//${targetHost}/user-login`;
+    }
+  }
+  return `${window.location.origin}/user-login`;
+}
+
+// =============================================================================
 // User Form Component
 // =============================================================================
 
 interface UserFormProps {
   user?: User;
+  roles?: Role[];
   onSubmit: (data: UserFormData) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
 
-function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
+function UserForm({
+  user,
+  roles: initialRoles = [],
+  onSubmit,
+  onCancel,
+  isLoading,
+}: UserFormProps) {
   const { t } = useTranslation();
   const { branches, choice } = useBranch();
   const [showPassword, setShowPassword] = React.useState(false);
-  const [roles, setRoles] = React.useState<Role[]>([]);
+  const [roles, setRoles] = React.useState<Role[]>(initialRoles);
   const [formData, setFormData] = React.useState<UserFormData>({
     name: user?.name || "",
     phone: user?.phone || "",
@@ -249,6 +290,10 @@ function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
   });
 
   React.useEffect(() => {
+    if (initialRoles.length > 0) {
+      setRoles(initialRoles);
+      return;
+    }
     const fetchRoles = async () => {
       try {
         const data = await apiClient.get<Role[]>("/roles");
@@ -259,7 +304,7 @@ function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
       }
     };
     fetchRoles();
-  }, []);
+  }, [initialRoles]);
 
   const handleChange = (
     field: keyof UserFormData,
@@ -286,19 +331,33 @@ function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
+    const trimmedName = formData.name.trim();
+    const trimmedPhone = formData.phone.trim();
+    const trimmedPassword = formData.password?.trim() || "";
+
+    if (!trimmedName) {
       toast.error(t.validation.required);
       return;
     }
-    if (!formData.phone.trim()) {
+    if (!trimmedPhone) {
       toast.error("رقم الهاتف مطلوب");
       return;
     }
-    if (!user && !formData.password) {
+    if (!user && !trimmedPassword) {
       toast.error("كلمة المرور مطلوبة للمستخدمين الجدد");
       return;
     }
-    onSubmit(formData);
+
+    const payload: UserFormData = {
+      name: trimmedName,
+      phone: trimmedPhone,
+      position: formData.position,
+      roleId: formData.roleId,
+      isActive: formData.isActive,
+      ...(trimmedPassword ? { password: trimmedPassword } : {}),
+      ...(formData.branchId ? { branchId: formData.branchId } : {}),
+    };
+    onSubmit(payload);
   };
 
   const positions: UserPosition[] = [
@@ -337,7 +396,22 @@ function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password">{t.users.password}</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">{t.users.password}</Label>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-xs text-primary"
+              onClick={() => {
+                handleChange("password", generateRandomPassword());
+                setShowPassword(true);
+              }}
+            >
+              <RefreshCw className="size-3" />
+              توليد كلمة مرور
+            </Button>
+          </div>
           <div className="relative">
             <Input
               id="password"
@@ -347,9 +421,10 @@ function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
               placeholder={
                 user
                   ? "اتركه فارغاً للحفاظ على كلمة المرور الحالية"
-                  : "كلمة المرور"
+                  : "كلمة المرور لتسجيل الدخول"
               }
-              className="pl-10"
+              className="pl-10 text-left"
+              dir="ltr"
             />
             <Button
               type="button"
@@ -365,6 +440,9 @@ function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
               )}
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground">
+            يسجّل المستخدم الدخول برقم الهاتف وكلمة المرور (بدون رمز تحقق)
+          </p>
         </div>
 
         <div className="space-y-2">
@@ -408,6 +486,12 @@ function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
               ))}
             </SelectContent>
           </Select>
+          {!formData.roleId && (
+            <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="size-3.5 shrink-0" />
+              <span>بدون دور لن يتمكن المستخدم من فتح الصفحات بعد الدخول</span>
+            </p>
+          )}
         </div>
 
         {branches.length > 1 && (
@@ -470,6 +554,8 @@ function UserForm({ user, onSubmit, onCancel, isLoading }: UserFormProps) {
 interface UserRowProps {
   user: User;
   onEdit: (user: User) => void;
+  onResetPassword: (user: User) => void;
+  onCopyLoginLink: (user: User) => void;
   onDelete: (user: User) => void;
   onToggleActive: (user: User) => void;
   onViewPermissions: (user: User) => void;
@@ -479,6 +565,8 @@ interface UserRowProps {
 function UserRow({
   user,
   onEdit,
+  onResetPassword,
+  onCopyLoginLink,
   onDelete,
   onToggleActive,
   onViewPermissions,
@@ -540,15 +628,43 @@ function UserRow({
         </Badge>
       </TableCell>
       <TableCell className="hidden md:table-cell">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 text-xs"
-          onClick={() => onViewPermissions(user)}
-        >
-          <Lock className="ml-1 size-3" />
-          عرض الصلاحيات
-        </Button>
+        <div className="flex items-center gap-2">
+          {user.role?.name ? (
+            <Badge variant="secondary" className="text-xs font-normal">
+              {user.role.name}
+            </Badge>
+          ) : (
+            <Badge
+              variant="outline"
+              className="text-xs font-normal text-amber-600 border-amber-500/30 bg-amber-500/10"
+            >
+              بدون دور
+            </Badge>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => onViewPermissions(user)}
+          >
+            <Lock className="ml-1 size-3" />
+            عرض
+          </Button>
+        </div>
+      </TableCell>
+      <TableCell className="hidden lg:table-cell">
+        {user.lastLogin ? (
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="size-3.5 shrink-0" />
+            <span>
+              {format(new Date(user.lastLogin), "dd MMM yyyy - HH:mm", {
+                locale: ar,
+              })}
+            </span>
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">لم يسجل دخول بعد</span>
+        )}
       </TableCell>
       <TableCell className="hidden sm:table-cell">
         <Badge
@@ -578,6 +694,14 @@ function UserRow({
               <DropdownMenuItem onClick={() => onEdit(user)}>
                 <Pencil className="ml-2 size-4" />
                 {t.actions.edit}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onResetPassword(user)}>
+                <KeyRound className="ml-2 size-4" />
+                تغيير كلمة المرور
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onCopyLoginLink(user)}>
+                <Link2 className="ml-2 size-4" />
+                نسخ رابط الدخول
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onViewPermissions(user)}>
                 <Lock className="ml-2 size-4" />
@@ -625,9 +749,17 @@ function UserRow({
 // Main Users Page Component
 // =============================================================================
 
+interface CredentialsInfo {
+  name: string;
+  phone: string;
+  password: string;
+  roleName?: string;
+  branchName?: string;
+}
+
 export function UsersPage() {
   const { t } = useTranslation();
-  const { user: currentUser, hasPermission } = useAuth();
+  const { tenant, hasPermission } = useAuth();
   const canWrite = hasPermission("users", "write");
   const [users, setUsers] = React.useState<User[]>([]);
   const [roles, setRoles] = React.useState<Role[]>([]);
@@ -641,6 +773,12 @@ export function UsersPage() {
   const [editingUser, setEditingUser] = React.useState<User | undefined>();
   const [deletingUser, setDeletingUser] = React.useState<User | undefined>();
   const [viewingUser, setViewingUser] = React.useState<User | undefined>();
+  const [resetPasswordUser, setResetPasswordUser] = React.useState<User | undefined>();
+  const [newPassword, setNewPassword] = React.useState("");
+  const [showNewPassword, setShowNewPassword] = React.useState(false);
+  const [isResettingPassword, setIsResettingPassword] = React.useState(false);
+  const [credentialsInfo, setCredentialsInfo] = React.useState<CredentialsInfo | null>(null);
+  const [copiedField, setCopiedField] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isFetching, setIsFetching] = React.useState(true);
 
@@ -721,6 +859,71 @@ export function UsersPage() {
     setIsPermissionsOpen(true);
   };
 
+  const loginUrl = React.useMemo(
+    () => getUserLoginUrl(tenant?.subdomain),
+    [tenant?.subdomain],
+  );
+
+  const copyText = async (text: string, label: string, fieldKey?: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (fieldKey) {
+        setCopiedField(fieldKey);
+        window.setTimeout(() => setCopiedField(null), 2000);
+      }
+      toast.success(`تم نسخ ${label}`);
+    } catch {
+      toast.error("تعذر النسخ التلقائي");
+    }
+  };
+
+  const handleCopyLoginLink = () => {
+    copyText(loginUrl, "رابط دخول المستخدمين", "login-url");
+  };
+
+  const handleOpenResetPassword = (user: User) => {
+    setResetPasswordUser(user);
+    setNewPassword("");
+    setShowNewPassword(false);
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetPasswordUser) return;
+    const trimmed = newPassword.trim();
+    if (!trimmed) {
+      toast.error("أدخل كلمة المرور الجديدة");
+      return;
+    }
+
+    setIsResettingPassword(true);
+    try {
+      const updated = await apiClient.patch<User>(
+        `/users/${resetPasswordUser.id}`,
+        { password: trimmed },
+      );
+      setUsers((prev) =>
+        prev.map((u) => (u.id === resetPasswordUser.id ? updated : u)),
+      );
+      toast.success("تم تحديث كلمة المرور بنجاح");
+      setCredentialsInfo({
+        name: updated.name,
+        phone: updated.phone,
+        password: trimmed,
+        roleName: updated.role?.name,
+        branchName: updated.branch?.name,
+      });
+      setResetPasswordUser(undefined);
+      setNewPassword("");
+    } catch (error: unknown) {
+      console.error("Failed to reset password:", error);
+      const message = error instanceof Error ? error.message : "";
+      toast.error(message || t.messages.error.updateFailed);
+    } finally {
+      setIsResettingPassword(false);
+    }
+  };
+
   const handleToggleActive = async (user: User) => {
     try {
       await apiClient.patch(`/users/${user.id}`, { isActive: !user.isActive });
@@ -748,16 +951,35 @@ export function UsersPage() {
           prev.map((u) => (u.id === editingUser.id ? result : u)),
         );
         toast.success(t.messages.success.updated);
+        if (data.password) {
+          setCredentialsInfo({
+            name: result.name,
+            phone: result.phone,
+            password: data.password,
+            roleName: result.role?.name,
+            branchName: result.branch?.name,
+          });
+        }
       } else {
         const result = await apiClient.post<User>("/users", data);
         setUsers((prev) => [result, ...prev]);
         toast.success(t.messages.success.created);
+        if (data.password) {
+          setCredentialsInfo({
+            name: result.name,
+            phone: result.phone,
+            password: data.password,
+            roleName: result.role?.name,
+            branchName: result.branch?.name,
+          });
+        }
       }
       setIsFormOpen(false);
       setEditingUser(undefined);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error("Failed to save user:", error);
-      toast.error(t.messages.error.saveFailed);
+      const message = error instanceof Error ? error.message : "";
+      toast.error(message || t.messages.error.saveFailed);
     } finally {
       setIsLoading(false);
     }
@@ -794,13 +1016,67 @@ export function UsersPage() {
           <h2 className="text-2xl font-bold">{t.users.title}</h2>
           <p className="text-muted-foreground">إدارة المستخدمين والصلاحيات</p>
         </div>
-        {canWrite && (
-          <Button onClick={handleAddNew}>
-            <Plus className="ml-1 size-4" />
-            {t.users.addNew}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={handleCopyLoginLink}>
+            {copiedField === "login-url" ? (
+              <Check className="ml-1.5 size-4 text-emerald-600" />
+            ) : (
+              <Link2 className="ml-1.5 size-4" />
+            )}
+            نسخ رابط دخول الموظفين
           </Button>
-        )}
+          {canWrite && (
+            <Button onClick={handleAddNew}>
+              <Plus className="ml-1 size-4" />
+              {t.users.addNew}
+            </Button>
+          )}
+        </div>
       </div>
+
+      {/* Staff Login Guide Banner */}
+      <Card className="border-primary/20 bg-primary/5">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+              <KeyRound className="size-5" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold">
+                طريقة دخول مستخدمي النظام: رقم الهاتف + كلمة المرور (بدون رمز تحقق)
+              </p>
+              <p className="text-xs text-muted-foreground">
+                يدخل الموظف عبر صفحة دخول الموظفين:{" "}
+                <span className="font-mono text-foreground" dir="ltr">
+                  {loginUrl}
+                </span>
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={handleCopyLoginLink}
+            >
+              {copiedField === "login-url" ? (
+                <Check className="size-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
+              نسخ الرابط
+            </Button>
+            <Button type="button" variant="ghost" size="sm" className="gap-1.5" asChild>
+              <a href="/user-login" target="_blank" rel="noreferrer">
+                <ExternalLink className="size-3.5" />
+                فتح الصفحة
+              </a>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -923,6 +1199,8 @@ export function UsersPage() {
                     key={user.id}
                     user={user}
                     onEdit={handleEdit}
+                    onResetPassword={handleOpenResetPassword}
+                    onCopyLoginLink={handleCopyLoginLink}
                     onDelete={handleDelete}
                     onToggleActive={handleToggleActive}
                     onViewPermissions={handleViewPermissions}
@@ -950,10 +1228,188 @@ export function UsersPage() {
       >
         <UserForm
           user={editingUser}
+          roles={roles}
           onSubmit={handleSubmit}
           onCancel={() => setIsFormOpen(false)}
           isLoading={isLoading}
         />
+      </ResponsiveModal>
+
+      {/* Reset Password Modal */}
+      <ResponsiveModal
+        open={Boolean(resetPasswordUser)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setResetPasswordUser(undefined);
+            setNewPassword("");
+          }
+        }}
+        title={`تغيير كلمة مرور ${resetPasswordUser?.name || ""}`}
+        description="تعيين كلمة مرور جديدة للمستخدم ليتمكن من تسجيل الدخول برقم هاتفه"
+      >
+        {resetPasswordUser && (
+          <form onSubmit={handleConfirmResetPassword} className="space-y-4">
+            <div className="rounded-lg bg-muted p-3 text-sm">
+              <p className="font-medium">{resetPasswordUser.name}</p>
+              <p className="text-xs text-muted-foreground" dir="ltr">
+                {resetPasswordUser.phone}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="reset-password">كلمة المرور الجديدة</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1 px-2 text-xs text-primary"
+                  onClick={() => {
+                    setNewPassword(generateRandomPassword());
+                    setShowNewPassword(true);
+                  }}
+                >
+                  <RefreshCw className="size-3" />
+                  توليد كلمة مرور
+                </Button>
+              </div>
+              <div className="relative">
+                <Input
+                  id="reset-password"
+                  type={showNewPassword ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="أدخل كلمة المرور الجديدة"
+                  className="pl-10 text-left"
+                  dir="ltr"
+                  autoFocus
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute left-1 top-1/2 -translate-y-1/2 size-8"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </Button>
+              </div>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <Button
+                type="submit"
+                className="flex-1"
+                disabled={isResettingPassword}
+              >
+                {isResettingPassword ? t.messages.loading : t.actions.save}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setResetPasswordUser(undefined);
+                  setNewPassword("");
+                }}
+              >
+                {t.actions.cancel}
+              </Button>
+            </div>
+          </form>
+        )}
+      </ResponsiveModal>
+
+      {/* Login Credentials Share Modal */}
+      <ResponsiveModal
+        open={Boolean(credentialsInfo)}
+        onOpenChange={(open) => {
+          if (!open) setCredentialsInfo(null);
+        }}
+        title="بيانات دخول المستخدم جاهزة"
+        description="أرسل هذه البيانات للمستخدم ليسجّل دخوله برقم الهاتف وكلمة المرور"
+      >
+        {credentialsInfo && (
+          <div className="space-y-4">
+            <div className="space-y-2.5 rounded-lg border bg-muted/40 p-4 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">المستخدم:</span>
+                <span className="font-medium">
+                  {credentialsInfo.name}
+                  {credentialsInfo.roleName ? ` (${credentialsInfo.roleName})` : ""}
+                </span>
+              </div>
+              {credentialsInfo.branchName && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">الفرع:</span>
+                  <span className="font-medium">{credentialsInfo.branchName}</span>
+                </div>
+              )}
+              {tenant?.subdomain && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">رمز الورشة:</span>
+                  <span className="font-mono font-medium" dir="ltr">
+                    {tenant.subdomain}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">رقم الهاتف:</span>
+                <span className="font-mono font-medium" dir="ltr">
+                  {credentialsInfo.phone}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">كلمة المرور:</span>
+                <span className="font-mono font-semibold text-primary" dir="ltr">
+                  {credentialsInfo.password}
+                </span>
+              </div>
+              <Separator />
+              <div className="space-y-1">
+                <span className="text-xs text-muted-foreground">رابط الدخول:</span>
+                <p className="break-all font-mono text-xs text-foreground" dir="ltr">
+                  {loginUrl}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                type="button"
+                className="flex-1 gap-1.5"
+                onClick={() => {
+                  const lines = [
+                    `مرحباً ${credentialsInfo.name}، بيانات الدخول الخاصة بك:`,
+                    `رابط الدخول: ${loginUrl}`,
+                    ...(tenant?.subdomain ? [`الورشة: ${tenant.subdomain}`] : []),
+                    ...(credentialsInfo.branchName
+                      ? [`الفرع: ${credentialsInfo.branchName}`]
+                      : []),
+                    `رقم الهاتف: ${credentialsInfo.phone}`,
+                    `كلمة المرور: ${credentialsInfo.password}`,
+                  ];
+                  copyText(lines.join("\n"), "كل بيانات الدخول", "all-creds");
+                }}
+              >
+                {copiedField === "all-creds" ? (
+                  <Check className="size-4" />
+                ) : (
+                  <Copy className="size-4" />
+                )}
+                نسخ كل بيانات الدخول
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCredentialsInfo(null)}
+              >
+                {t.actions.close}
+              </Button>
+            </div>
+          </div>
+        )}
       </ResponsiveModal>
 
       {/* Permissions View Modal */}

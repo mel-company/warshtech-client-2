@@ -986,6 +986,7 @@ export function LandingPage() {
               <h4 className="font-semibold mb-4">{isRTL ? "الدعم" : "Support"}</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li><Link href="/login" className="hover:text-foreground">{t.auth.login}</Link></li>
+                <li><Link href="/user-login" className="hover:text-foreground">{t.auth.staffLoginTitle}</Link></li>
                 <li><Link href="/register" className="hover:text-foreground">{t.auth.createAccount}</Link></li>
               </ul>
             </div>

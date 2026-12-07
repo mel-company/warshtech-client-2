@@ -28,6 +28,7 @@ import {
   getDefaultNavPath,
 } from '@/lib/dashboard-nav'
 import { isRootSite, openWorkshopPath } from '@/lib/workshop-host'
+import { getPreferredLoginPath } from '@/lib/auth-utils'
 
 function ThemeToggle() {
   const { theme, setTheme } = useTheme()
@@ -120,7 +121,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       }
       return
     }
-    if (site !== "app" || isLoading || !user) return
+    if (site !== "app" || isLoading) return
+    if (!user) {
+      router.replace(getPreferredLoginPath())
+      return
+    }
     if (!canAccessPath(navContext, pathname)) {
       router.replace(getDefaultNavPath(navContext))
     }
@@ -128,6 +133,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   if (site !== "app") {
     return null
+  }
+
+  if (isLoading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="size-10 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    )
   }
 
   return (

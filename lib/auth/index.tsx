@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { AuthUser, AuthState } from "@/types";
 import { apiClient, setTenantId, clearTenantId } from "@/lib/api";
-import { cleanCredentialsAndRedirect } from "@/lib/auth-utils";
+import { cleanCredentialsAndRedirect, saveLoginPath } from "@/lib/auth-utils";
 import { saveLastRegisteredTenant } from "@/lib/tenant-config";
 import { readWorkshopSubdomain } from "@/lib/workshop-host";
 import {
@@ -20,6 +20,13 @@ export interface TenantInfo {
   countryCode?: string;
 }
 
+export interface LoginResult {
+  success: boolean;
+  error?: string;
+  user?: AuthUser;
+  tenant?: TenantInfo;
+}
+
 type AuthContextType = AuthState & {
   sendOTP: (phone: string, tenantId: string) => Promise<boolean>;
   verifyOTP: (phone: string, code: string, tenantId: string) => Promise<boolean>;
@@ -28,10 +35,16 @@ type AuthContextType = AuthState & {
     password: string,
     tenantId: string,
   ) => Promise<boolean>;
+  loginWithDetails: (
+    phone: string,
+    password: string,
+    tenantId: string,
+    loginPath?: "/login" | "/user-login",
+  ) => Promise<LoginResult>;
   register: (
     data: RegisterData,
   ) => Promise<{ success: boolean; error?: string }>;
-  logout: () => void;
+  logout: (redirectTo?: string) => void;
   hasPermission: (resource: string, level: "read" | "write") => boolean;
   pendingPhone: string | null;
   tenant: TenantInfo | null;
@@ -163,12 +176,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const login = React.useCallback(
+  const loginWithDetails = React.useCallback(
     async (
       phone: string,
       password: string,
       tenantId: string,
-    ): Promise<boolean> => {
+      loginPath: "/login" | "/user-login" = "/login",
+    ): Promise<LoginResult> => {
       try {
         const response = await apiClient.post<{
           accessToken: string;
@@ -181,6 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem("refresh_token", response.refreshToken);
         localStorage.setItem("auth_tenant", JSON.stringify(response.tenant));
         localStorage.setItem("tenant_id", response.tenant.id);
+        saveLoginPath(loginPath);
         setTenantState(response.tenant);
         setTenantId(response.tenant.id);
         setState({
@@ -188,13 +203,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           isAuthenticated: true,
           isLoading: false,
         });
-        return true;
-      } catch (error) {
+        return {
+          success: true,
+          user: response.user,
+          tenant: response.tenant,
+        };
+      } catch (error: unknown) {
         console.error("Login failed:", error);
-        return false;
+        const message =
+          error instanceof Error ? error.message : undefined;
+        return { success: false, error: message };
       }
     },
     [],
+  );
+
+  const login = React.useCallback(
+    async (
+      phone: string,
+      password: string,
+      tenantId: string,
+    ): Promise<boolean> => {
+      const result = await loginWithDetails(phone, password, tenantId);
+      return result.success;
+    },
+    [loginWithDetails],
   );
 
   const register = React.useCallback(
@@ -237,6 +270,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem("refresh_token", response.refreshToken);
         localStorage.setItem("auth_tenant", JSON.stringify(response.tenant));
         localStorage.setItem("tenant_id", response.tenant.id);
+        saveLoginPath("/login");
         setTenantState(response.tenant);
         setTenantId(response.tenant.id);
         setState({
@@ -254,9 +288,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const logout = React.useCallback(() => {
+  const logout = React.useCallback((redirectTo?: unknown) => {
+    const target = typeof redirectTo === "string" ? redirectTo : undefined;
     clearTenantId();
-    cleanCredentialsAndRedirect();
+    cleanCredentialsAndRedirect(target);
     setState({ user: null, isAuthenticated: false, isLoading: false });
     setPendingPhone(null);
     setTenantState(null);
@@ -309,6 +344,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sendOTP,
       verifyOTP,
       login,
+      loginWithDetails,
       register,
       logout,
       hasPermission,
@@ -321,6 +357,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sendOTP,
       verifyOTP,
       login,
+      loginWithDetails,
       register,
       logout,
       hasPermission,

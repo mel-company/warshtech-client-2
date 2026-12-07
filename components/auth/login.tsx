@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Car,
@@ -8,8 +9,12 @@ import {
   KeyRound,
   ArrowLeft,
   Loader2,
+  Eye,
+  EyeOff,
+  Users,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { getPostLoginPath } from "@/lib/pos-access";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +31,7 @@ import {
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
+import type { AuthUser } from "@/types";
 import { saveBranchChoice } from "@/lib/branch";
 import { WorkshopAccessFields } from "@/components/auth/workshop-access";
 import { openWorkshopPath } from "@/lib/workshop-host";
@@ -34,10 +40,18 @@ type AuthStep = "credentials" | "otp";
 
 export function LoginPage() {
   const router = useRouter();
-  const { sendOTP, verifyOTP, login, isLoading } = useAuth();
+  const {
+    user,
+    tenant: activeTenant,
+    sendOTP,
+    verifyOTP,
+    loginWithDetails,
+    isLoading,
+  } = useAuth();
   const [step, setStep] = useState<AuthStep>("credentials");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [tenantId, setTenantId] = useState("");
   const [branchId, setBranchId] = useState("");
   const [branchCount, setBranchCount] = useState(0);
@@ -45,24 +59,47 @@ export function LoginPage() {
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (isLoading || !user) return;
+    const path = getPostLoginPath(user);
+    if (!openWorkshopPath(activeTenant?.subdomain || "", path)) {
+      router.replace(path);
+    }
+  }, [isLoading, user, activeTenant, router]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
-    const tenant = tenantId.trim();
-    if (!phone || !password || !tenant || (branchCount > 1 && !branchId)) {
-      setError(branchCount > 1 && !branchId ? t("auth.branchRequired") : t("auth.fillAllFields"));
+    const tenant = tenantId.trim().toLowerCase();
+    const trimmedPhone = phone.trim();
+    if (
+      !trimmedPhone ||
+      !password ||
+      !tenant ||
+      (branchCount > 1 && !branchId)
+    ) {
+      setError(
+        branchCount > 1 && !branchId
+          ? t("auth.branchRequired")
+          : t("auth.fillAllFields"),
+      );
       return;
     }
     if (branchId) saveBranchChoice(branchId);
 
-    const success = await login(phone, password, tenant);
-    if (success) {
-      const stored = localStorage.getItem("auth_tenant");
-      const subdomain = stored ? JSON.parse(stored).subdomain : "";
-      if (!openWorkshopPath(subdomain, "/dashboard")) router.push("/dashboard");
+    const result = await loginWithDetails(
+      trimmedPhone,
+      password,
+      tenant,
+      "/login",
+    );
+    if (result.success) {
+      const subdomain = result.tenant?.subdomain || "";
+      const path = getPostLoginPath(result.user ?? null);
+      if (!openWorkshopPath(subdomain, path)) router.push(path);
     } else {
-      setError(t("auth.loginFailed"));
+      setError(result.error || t("auth.loginFailed"));
     }
   };
 
@@ -70,14 +107,15 @@ export function LoginPage() {
     e.preventDefault();
     setError("");
 
-    const tenant = tenantId.trim();
-    if (!phone || phone.length < 10 || !tenant) {
+    const tenant = tenantId.trim().toLowerCase();
+    const trimmedPhone = phone.trim();
+    if (!trimmedPhone || trimmedPhone.length < 10 || !tenant) {
       setError(t("auth.fillAllFields"));
       return;
     }
     if (branchId) saveBranchChoice(branchId);
 
-    const success = await sendOTP(phone, tenant);
+    const success = await sendOTP(trimmedPhone, tenant);
     if (success) {
       setOtpTenantId(tenant);
       setStep("otp");
@@ -90,11 +128,16 @@ export function LoginPage() {
     setOtp(value);
     if (value.length === 6) {
       setError("");
-      const success = await verifyOTP(phone, value, otpTenantId);
+      const success = await verifyOTP(phone.trim(), value, otpTenantId);
       if (success) {
         const stored = localStorage.getItem("auth_tenant");
         const subdomain = stored ? JSON.parse(stored).subdomain : "";
-        if (!openWorkshopPath(subdomain, "/dashboard")) router.push("/dashboard");
+        const storedUser = localStorage.getItem("auth_user");
+        const loggedUser = storedUser
+          ? (JSON.parse(storedUser) as AuthUser)
+          : null;
+        const path = getPostLoginPath(loggedUser);
+        if (!openWorkshopPath(subdomain, path)) router.push(path);
       } else {
         setError(t("auth.invalidOTP"));
         setOtp("");
@@ -152,12 +195,13 @@ export function LoginPage() {
                     <Input
                       id="phone"
                       type="tel"
-                      placeholder="05XXXXXXXX"
+                      placeholder="07XXXXXXXX"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       className="pl-4 pr-10 text-left"
                       dir="ltr"
                       disabled={isLoading}
+                      autoComplete="username"
                     />
                   </div>
                 </div>
@@ -167,19 +211,35 @@ export function LoginPage() {
                     <KeyRound className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="password"
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="pl-4 pr-10 text-left"
+                      className="pl-10 pr-10 text-left"
                       dir="ltr"
                       disabled={isLoading}
+                      autoComplete="current-password"
                     />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute left-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      disabled={isLoading}
+                      tabIndex={-1}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </Button>
                   </div>
                 </div>
 
                 {error && (
-                  <p className="text-sm text-destructive text-center">
+                  <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive text-center">
                     {error}
                   </p>
                 )}
@@ -207,16 +267,29 @@ export function LoginPage() {
                     </span>
                   </div>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={handleSendOTP}
-                  disabled={isLoading}
-                >
-                  <Phone className="ml-2 h-4 w-4" />
-                  {t("auth.loginWithOTP")}
-                </Button>
+                <div className="space-y-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={handleSendOTP}
+                    disabled={isLoading}
+                  >
+                    <Phone className="ml-2 h-4 w-4" />
+                    {t("auth.loginWithOTP")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full"
+                    asChild
+                  >
+                    <Link href="/user-login">
+                      <Users className="ml-2 h-4 w-4" />
+                      {t("auth.staffLoginLink")}
+                    </Link>
+                  </Button>
+                </div>
               </form>
             ) : (
               <div className="space-y-4">
@@ -275,17 +348,12 @@ export function LoginPage() {
         {/* Register link */}
         <p className="text-center text-sm text-muted-foreground mt-4">
           {t("auth.noAccount")}{" "}
-          <a
+          <Link
             href="/register"
             className="text-primary hover:underline font-medium"
           >
             {t("auth.createAccount")}
-          </a>
-        </p>
-
-        {/* Demo hint */}
-        <p className="text-center text-xs text-muted-foreground mt-2">
-          {t("auth.demoHint")}
+          </Link>
         </p>
       </div>
     </div>
