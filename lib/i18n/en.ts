@@ -29,8 +29,8 @@ export const en = {
     customers: "Customers",
     companies: "Companies",
     products: "Products",
-    warehouse: "Smart Warehouse",
-    purchasing: "Purchasing & Suppliers",
+    warehouse: "Warehouse",
+    purchasing: "Purchasing",
     services: "Services",
     employees: "Employees",
     users: "Users",
@@ -331,14 +331,14 @@ export const en = {
   },
 
   warehouse: {
-    title: "Smart Warehouse Management",
-    subtitle: "Intelligent stock monitoring, low-stock & high-demand alerts, dead-stock clearance, stock ledger, and periodic/surprise counts",
+    title: "Warehouse",
+    subtitle: "Low stock, order from supplier, and adjust quantities",
     tabs: {
-      reorder: "Alerts & Smart Reorder",
-      deadStock: "Dead Stock & Clearance",
-      movements: "Stock Movements",
-      counts: "Periodic & Surprise Counts",
-      analytics: "Turnover & ABC",
+      reorder: "Low stock",
+      deadStock: "Dead stock",
+      movements: "Movements",
+      counts: "Counts",
+      analytics: "Analytics",
     },
     kpi: {
       costValue: "Stock Value (Cost)",
@@ -369,13 +369,13 @@ export const en = {
   },
 
   purchasing: {
-    title: "Purchasing & Suppliers",
-    subtitle: "End-to-end procurement: purchase requests & orders, live supplier tracking, goods receiving, price comparison, and payables",
+    title: "Purchasing",
+    subtitle: "Suppliers, purchase orders, WhatsApp, and receiving",
     tabs: {
-      orders: "Purchase Orders",
-      suppliers: "Suppliers & Performance",
-      prices: "Supplier Price Matrix",
-      payments: "Due Payments",
+      orders: "Orders",
+      suppliers: "Suppliers",
+      prices: "Prices",
+      payments: "Payments",
     },
     stages: {
       REQUEST: "Purchase Request",
