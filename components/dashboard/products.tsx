@@ -11,17 +11,11 @@ import {
   Package,
   AlertTriangle,
   BarChart3,
-  Barcode,
-  Info,
   Box,
   LayoutGrid,
   Table as TableIcon,
-  MapPin,
-  Factory,
-  Globe,
   Warehouse,
   Truck,
-  ArrowRightLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -32,18 +26,10 @@ import type {
   Product,
   ProductUnit,
   ProductFormData,
-  ProductExtendedMeta,
-  Supplier,
 } from "@/types";
 import apiClient, { uploadFile } from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
-import {
-  getProductMetaMap,
-  saveProductMeta,
-  getSuppliers,
-  WAREHOUSE_UPDATED_EVENT,
-} from "@/lib/warehouse-api";
-import { X, Upload, Image as ImageIcon } from "lucide-react";
+import { X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -139,23 +125,15 @@ function isMinMarginValid(
 // Product Form Component
 // =============================================================================
 
-type ProductMetaInput = Omit<ProductExtendedMeta, "productId" | "updatedAt">;
-
 interface ProductFormProps {
   product?: Product;
-  initialMeta?: ProductExtendedMeta;
-  allProducts: Product[];
-  suppliers: Supplier[];
-  onSubmit: (data: ProductFormData, meta: ProductMetaInput) => void;
+  onSubmit: (data: ProductFormData) => void;
   onCancel: () => void;
   isLoading?: boolean;
 }
 
 function ProductForm({
   product,
-  initialMeta,
-  allProducts,
-  suppliers,
   onSubmit,
   onCancel,
   isLoading,
@@ -193,15 +171,6 @@ function ProductForm({
     minStock: Number(product?.minStock) || 0,
     barcode: product?.barcode || "",
     description: product?.description || "",
-  });
-  const [meta, setMeta] = React.useState<ProductMetaInput>({
-    category: initialMeta?.category || "",
-    brand: initialMeta?.brand || "",
-    originCountry: initialMeta?.originCountry || "",
-    storageLocation: initialMeta?.storageLocation || "",
-    leadTimeDays: initialMeta?.leadTimeDays ?? 3,
-    preferredSupplierId: initialMeta?.preferredSupplierId || "",
-    alternativeProductIds: initialMeta?.alternativeProductIds || [],
   });
   const [isUploading, setIsUploading] = React.useState(false);
 
@@ -418,13 +387,10 @@ function ProductForm({
       }
     }
 
-    onSubmit(
-      {
-        ...formData,
-        minPrice: minPriceEnabled ? formData.minPrice : formData.salePrice,
-      },
-      meta,
-    );
+    onSubmit({
+      ...formData,
+      minPrice: minPriceEnabled ? formData.minPrice : formData.salePrice,
+    });
   };
 
   const units: ProductUnit[] = [
@@ -459,16 +425,6 @@ function ProductForm({
             onChange={(e) => handleChange("description", e.target.value)}
             placeholder="وصف المنتج (اختياري)"
             rows={2}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="barcode">{t.products.barcode}</Label>
-          <Input
-            id="barcode"
-            value={formData.barcode}
-            onChange={(e) => handleChange("barcode", e.target.value)}
-            placeholder="6291001234567"
           />
         </div>
 
@@ -741,136 +697,6 @@ function ProductForm({
         </div>
       </div>
 
-      {/* Extended Item Card Metadata (Warehouse & Supply Chain) */}
-      <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
-        <p className="text-sm font-semibold">بطاقة المادة التفصيلية (المخزن والتوريد)</p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="meta-category">{t.products.category}</Label>
-            <Input
-              id="meta-category"
-              value={meta.category || ""}
-              onChange={(e) =>
-                setMeta((prev) => ({ ...prev, category: e.target.value }))
-              }
-              placeholder={t.products.categoryPlaceholder}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="meta-brand">{t.products.brand}</Label>
-            <Input
-              id="meta-brand"
-              value={meta.brand || ""}
-              onChange={(e) =>
-                setMeta((prev) => ({ ...prev, brand: e.target.value }))
-              }
-              placeholder={t.products.brandPlaceholder}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="meta-origin">{t.products.originCountry}</Label>
-            <Input
-              id="meta-origin"
-              value={meta.originCountry || ""}
-              onChange={(e) =>
-                setMeta((prev) => ({ ...prev, originCountry: e.target.value }))
-              }
-              placeholder={t.products.originCountryPlaceholder}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="meta-location">{t.products.storageLocation}</Label>
-            <Input
-              id="meta-location"
-              value={meta.storageLocation || ""}
-              onChange={(e) =>
-                setMeta((prev) => ({
-                  ...prev,
-                  storageLocation: e.target.value,
-                }))
-              }
-              placeholder={t.products.storageLocationPlaceholder}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="meta-leadTime">{t.products.leadTimeDays}</Label>
-            <Input
-              id="meta-leadTime"
-              type="number"
-              min={1}
-              value={meta.leadTimeDays ?? 3}
-              onChange={(e) =>
-                setMeta((prev) => ({
-                  ...prev,
-                  leadTimeDays: parseInt(e.target.value) || 1,
-                }))
-              }
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>{t.products.preferredSupplier}</Label>
-            <Select
-              value={meta.preferredSupplierId || "none"}
-              onValueChange={(value) =>
-                setMeta((prev) => ({
-                  ...prev,
-                  preferredSupplierId: value === "none" ? "" : value,
-                }))
-              }
-            >
-              <SelectTrigger dir="rtl" className="w-full">
-                <SelectValue placeholder="اختر المورد المفضل" />
-              </SelectTrigger>
-              <SelectContent dir="rtl">
-                <SelectItem value="none">بدون مورد محدد</SelectItem>
-                {suppliers.map((sup) => (
-                  <SelectItem key={sup.id} value={sup.id}>
-                    {sup.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {allProducts.filter((p) => p.id !== product?.id).length > 0 && (
-          <div className="space-y-2">
-            <Label>{t.products.alternatives}</Label>
-            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto rounded-md border bg-background p-2">
-              {allProducts
-                .filter((p) => p.id !== product?.id)
-                .map((alt) => {
-                  const selected = (meta.alternativeProductIds || []).includes(
-                    alt.id,
-                  );
-                  return (
-                    <Button
-                      key={alt.id}
-                      type="button"
-                      size="sm"
-                      variant={selected ? "default" : "outline"}
-                      className="h-7 text-xs"
-                      onClick={() =>
-                        setMeta((prev) => {
-                          const current = prev.alternativeProductIds || [];
-                          return {
-                            ...prev,
-                            alternativeProductIds: selected
-                              ? current.filter((id) => id !== alt.id)
-                              : [...current, alt.id],
-                          };
-                        })
-                      }
-                    >
-                      {alt.name}
-                    </Button>
-                  );
-                })}
-            </div>
-          </div>
-        )}
-      </div>
-
       {/* Actions */}
       <div className="flex gap-2 pt-4">
         <Button type="submit" className="flex-1" disabled={isLoading}>
@@ -890,7 +716,6 @@ function ProductForm({
 
 interface ProductCardProps {
   product: Product;
-  meta?: ProductExtendedMeta;
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
   canWrite: boolean;
@@ -898,7 +723,6 @@ interface ProductCardProps {
 
 function ProductCard({
   product,
-  meta,
   onEdit,
   onDelete,
   canWrite,
@@ -964,15 +788,6 @@ function ProductCard({
             <p className="text-xs text-muted-foreground mt-0.5">
               {Number(product.unitValue) || 1} {t.products.units[product.unit]}
             </p>
-            {product.barcode && (
-              <p
-                className="text-xs text-muted-foreground flex items-center gap-1 mt-1"
-                dir="ltr"
-              >
-                <Barcode className="size-3" />
-                {product.barcode}
-              </p>
-            )}
           </div>
         </div>
 
@@ -991,34 +806,6 @@ function ProductCard({
             </Badge>
           )}
         </div>
-
-        {(meta?.category || meta?.brand || meta?.storageLocation || meta?.originCountry) && (
-          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
-            {meta.category && (
-              <Badge variant="secondary" className="text-[10px] font-normal">
-                {meta.category}
-              </Badge>
-            )}
-            {meta.brand && (
-              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
-                <Factory className="size-3" />
-                {meta.brand}
-              </span>
-            )}
-            {meta.originCountry && (
-              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
-                <Globe className="size-3" />
-                {meta.originCountry}
-              </span>
-            )}
-            {meta.storageLocation && (
-              <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
-                <MapPin className="size-3" />
-                {meta.storageLocation}
-              </span>
-            )}
-          </div>
-        )}
 
         <div className="mt-4 flex items-center justify-between">
           <Badge
@@ -1068,31 +855,11 @@ export function ProductsPage() {
   >();
   const [isLoading, setIsLoading] = React.useState(false);
   const [isFetching, setIsFetching] = React.useState(true);
-  const [metaMap, setMetaMap] = React.useState<Record<string, ProductExtendedMeta>>({});
-  const [suppliers, setSuppliers] = React.useState<Supplier[]>([]);
-  const [selectedCategory, setSelectedCategory] = React.useState<string>("all");
-
-  const loadWarehouseMeta = React.useCallback(async () => {
-    setMetaMap(getProductMetaMap());
-    try {
-      setSuppliers(await getSuppliers());
-    } catch {
-      setSuppliers([]);
-    }
-  }, []);
 
   // Fetch products on mount
   React.useEffect(() => {
     fetchProducts();
-    void loadWarehouseMeta();
-    const onWh = () => {
-      void loadWarehouseMeta();
-    };
-    window.addEventListener(WAREHOUSE_UPDATED_EVENT, onWh);
-    return () => {
-      window.removeEventListener(WAREHOUSE_UPDATED_EVENT, onWh);
-    };
-  }, [loadWarehouseMeta]);
+  }, []);
 
   const fetchProducts = async () => {
     try {
@@ -1112,29 +879,15 @@ export function ProductsPage() {
   const filteredProducts = React.useMemo(() => {
     let result = products;
 
-    // Filter by search (including brand, category, location, barcode)
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
-      result = result.filter((p) => {
-        const meta = metaMap[p.id];
-        return (
-          p.name.toLowerCase().includes(query) ||
-          p.barcode?.toLowerCase().includes(query) ||
-          p.description?.toLowerCase().includes(query) ||
-          meta?.brand?.toLowerCase().includes(query) ||
-          meta?.category?.toLowerCase().includes(query) ||
-          meta?.storageLocation?.toLowerCase().includes(query)
-        );
-      });
-    }
-
-    if (selectedCategory !== "all") {
       result = result.filter(
-        (p) => (metaMap[p.id]?.category || "") === selectedCategory,
+        (p) =>
+          p.name.toLowerCase().includes(query) ||
+          p.description?.toLowerCase().includes(query),
       );
     }
 
-    // Filter by stock status
     switch (filterStatus) {
       case "in-stock":
         result = result.filter((p) => p.stock > p.minStock);
@@ -1148,16 +901,7 @@ export function ProductsPage() {
     }
 
     return result;
-  }, [products, searchQuery, filterStatus, selectedCategory, metaMap]);
-
-  const categories = React.useMemo(() => {
-    const set = new Set<string>();
-    for (const p of products) {
-      const cat = metaMap[p.id]?.category?.trim();
-      if (cat) set.add(cat);
-    }
-    return [...set];
-  }, [products, metaMap]);
+  }, [products, searchQuery, filterStatus]);
 
   const stats = React.useMemo(() => {
     const inStock = products.filter((p) => p.stock > p.minStock).length;
@@ -1187,29 +931,17 @@ export function ProductsPage() {
     setIsDeleteOpen(true);
   };
 
-  const handleSubmit = async (
-    data: ProductFormData,
-    meta: ProductMetaInput,
-  ) => {
+  const handleSubmit = async (data: ProductFormData) => {
     setIsLoading(true);
     try {
-      let savedProduct: Product;
       if (editingProduct) {
-        savedProduct = await apiClient.patch<Product>(
-          `/products/${editingProduct.id}`,
-          data,
-        );
+        await apiClient.patch<Product>(`/products/${editingProduct.id}`, data);
         toast.success(t.messages.success.updated);
       } else {
-        savedProduct = await apiClient.post<Product>("/products", data);
+        await apiClient.post<Product>("/products", data);
         toast.success(t.messages.success.created);
       }
-      const targetId = savedProduct?.id || editingProduct?.id;
-      if (targetId) {
-        saveProductMeta(targetId, meta);
-      }
       await fetchProducts();
-      loadWarehouseMeta();
       setIsFormOpen(false);
       setEditingProduct(undefined);
     } catch (error) {
@@ -1240,7 +972,7 @@ export function ProductsPage() {
         <div>
           <h2 className="text-2xl font-bold">{t.products.title}</h2>
           <p className="text-muted-foreground">
-            بطاقات المواد التفصيلية، التسعير، الباركود ومواقع التخزين
+            إدارة المنتجات والأسعار والمخزون
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1331,21 +1063,6 @@ export function ProductsPage() {
               className="pr-9"
             />
           </div>
-          {categories.length > 0 && (
-            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-              <SelectTrigger className="w-40">
-                <SelectValue placeholder={t.products.category} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t.labels.all}</SelectItem>
-                {categories.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {cat}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1424,7 +1141,6 @@ export function ProductsPage() {
             <ProductCard
               key={product.id}
               product={product}
-              meta={metaMap[product.id]}
               onEdit={handleEdit}
               onDelete={handleDelete}
               canWrite={canWrite}
@@ -1438,8 +1154,6 @@ export function ProductsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t.products.name}</TableHead>
-                  <TableHead>{t.products.category}</TableHead>
-                  <TableHead>{t.products.storageLocation}</TableHead>
                   <TableHead>{t.products.costPrice}</TableHead>
                   <TableHead>{t.products.salePrice}</TableHead>
                   <TableHead>{t.products.stock}</TableHead>
@@ -1448,7 +1162,6 @@ export function ProductsPage() {
               </TableHeader>
               <TableBody>
                 {filteredProducts.map((product) => {
-                  const meta = metaMap[product.id];
                   const margin = marginFromPrices(
                     Number(product.costPrice),
                     Number(product.salePrice),
@@ -1457,15 +1170,7 @@ export function ProductsPage() {
                     <TableRow key={product.id}>
                       <TableCell>
                         <div className="font-medium">{product.name}</div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          {meta?.brand && <span>{meta.brand}</span>}
-                          {product.barcode && (
-                            <span dir="ltr">{product.barcode}</span>
-                          )}
-                        </div>
                       </TableCell>
-                      <TableCell>{meta?.category || "—"}</TableCell>
-                      <TableCell>{meta?.storageLocation || "—"}</TableCell>
                       <TableCell>
                         {Number(product.costPrice).toLocaleString()}{" "}
                         {t.currency.symbol}
@@ -1538,9 +1243,6 @@ export function ProductsPage() {
       >
         <ProductForm
           product={editingProduct}
-          initialMeta={editingProduct ? metaMap[editingProduct.id] : undefined}
-          allProducts={products}
-          suppliers={suppliers}
           onSubmit={handleSubmit}
           onCancel={() => setIsFormOpen(false)}
           isLoading={isLoading}

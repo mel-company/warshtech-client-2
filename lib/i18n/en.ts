@@ -305,7 +305,7 @@ export const en = {
     lowStock: "Low Stock",
     outOfStock: "Out of Stock",
     inStock: "In Stock",
-    searchPlaceholder: "Search by name or barcode...",
+    searchPlaceholder: "Search by product name...",
     unitNote: "The unit represents the total product amount (e.g., 3.5 liters of oil). The quantity can be adjusted later when adding the product to an invoice.",
     units: {
       piece: "Piece",

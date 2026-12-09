@@ -135,11 +135,7 @@ export function WarehousePage() {
 
     if (!search.trim()) return rows;
     const q = search.toLowerCase();
-    return rows.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.barcode?.toLowerCase().includes(q),
-    );
+    return rows.filter((p) => p.name.toLowerCase().includes(q));
   }, [products, search]);
 
   const filteredMovements = React.useMemo(() => {
@@ -357,11 +353,6 @@ export function WarehousePage() {
                       <TableRow key={p.id}>
                         <TableCell>
                           <div className="font-medium">{p.name}</div>
-                          {p.barcode && (
-                            <div className="text-xs text-muted-foreground" dir="ltr">
-                              {p.barcode}
-                            </div>
-                          )}
                         </TableCell>
                         <TableCell>
                           <Badge
