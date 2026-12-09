@@ -16,6 +16,8 @@ import {
   Table as TableIcon,
   Warehouse,
   Truck,
+  QrCode,
+  Printer,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -29,6 +31,7 @@ import type {
 } from "@/types";
 import apiClient, { uploadFile } from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
+import { printProductQrLabel } from "@/lib/print-product-qr";
 import { X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -428,6 +431,18 @@ function ProductForm({
           />
         </div>
 
+        <div className="space-y-2">
+          <Label htmlFor="barcode">{t.products.barcode}</Label>
+          <Input
+            id="barcode"
+            value={formData.barcode}
+            onChange={(e) => handleChange("barcode", e.target.value)}
+            placeholder="مثال: OIL-5W30-001"
+            dir="ltr"
+          />
+          <p className="text-xs text-muted-foreground">{t.products.barcodeHint}</p>
+        </div>
+
         {/* Photos */}
         <div className="space-y-2">
           <Label htmlFor="photos">{t.labels.photos}</Label>
@@ -718,6 +733,7 @@ interface ProductCardProps {
   product: Product;
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
+  onPrintQr: (product: Product) => void;
   canWrite: boolean;
 }
 
@@ -725,6 +741,7 @@ function ProductCard({
   product,
   onEdit,
   onDelete,
+  onPrintQr,
   canWrite,
 }: ProductCardProps) {
   const { t } = useTranslation();
@@ -745,30 +762,36 @@ function ProductCard({
 
   return (
     <Card className="card-hover group relative">
-      {canWrite && (
-        <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="secondary" size="icon" className="size-8">
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => onEdit(product)}>
-                <Pencil className="ml-2 size-4" />
-                {t.actions.edit}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() => onDelete(product)}
-              >
-                <Trash2 className="ml-2 size-4" />
-                {t.actions.delete}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      )}
+      <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="secondary" size="icon" className="size-8">
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => onPrintQr(product)}>
+              <Printer className="ml-2 size-4" />
+              {t.products.printQr}
+            </DropdownMenuItem>
+            {canWrite && (
+              <>
+                <DropdownMenuItem onClick={() => onEdit(product)}>
+                  <Pencil className="ml-2 size-4" />
+                  {t.actions.edit}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => onDelete(product)}
+                >
+                  <Trash2 className="ml-2 size-4" />
+                  {t.actions.delete}
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       <CardContent className="p-4">
         <div className="flex items-start gap-4">
@@ -788,6 +811,15 @@ function ProductCard({
             <p className="text-xs text-muted-foreground mt-0.5">
               {Number(product.unitValue) || 1} {t.products.units[product.unit]}
             </p>
+            {product.barcode && (
+              <p
+                className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
+                dir="ltr"
+              >
+                <QrCode className="size-3" />
+                {product.barcode}
+              </p>
+            )}
           </div>
         </div>
 
@@ -884,7 +916,8 @@ export function ProductsPage() {
       result = result.filter(
         (p) =>
           p.name.toLowerCase().includes(query) ||
-          p.description?.toLowerCase().includes(query),
+          p.description?.toLowerCase().includes(query) ||
+          p.barcode?.toLowerCase().includes(query),
       );
     }
 
@@ -929,6 +962,19 @@ export function ProductsPage() {
   const handleDelete = (product: Product) => {
     setDeletingProduct(product);
     setIsDeleteOpen(true);
+  };
+
+  const handlePrintQr = async (product: Product) => {
+    try {
+      await printProductQrLabel(product, t.currency.symbol);
+    } catch (error) {
+      console.error("Failed to print QR:", error);
+      toast.error(
+        error instanceof Error && error.message === "popup_blocked"
+          ? "اسمح بالنوافذ المنبثقة لطباعة الملصق"
+          : t.messages.error.general,
+      );
+    }
   };
 
   const handleSubmit = async (data: ProductFormData) => {
@@ -1143,6 +1189,7 @@ export function ProductsPage() {
               product={product}
               onEdit={handleEdit}
               onDelete={handleDelete}
+              onPrintQr={handlePrintQr}
               canWrite={canWrite}
             />
           ))}
@@ -1201,25 +1248,35 @@ export function ProductsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {canWrite && (
-                          <div className="flex items-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEdit(product)}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-destructive"
-                              onClick={() => handleDelete(product)}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </div>
-                        )}
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title={t.products.printQr}
+                            onClick={() => void handlePrintQr(product)}
+                          >
+                            <QrCode className="size-4" />
+                          </Button>
+                          {canWrite && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleEdit(product)}
+                              >
+                                <Pencil className="size-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-destructive"
+                                onClick={() => handleDelete(product)}
+                              >
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
