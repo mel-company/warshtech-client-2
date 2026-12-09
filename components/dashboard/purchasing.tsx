@@ -192,11 +192,21 @@ export function PurchasingPage() {
 
   const [exportingPoId, setExportingPoId] = React.useState<string | null>(null);
 
-  const loadLocalSlices = React.useCallback(() => {
-    setSuppliers(getSuppliers());
-    setPurchaseOrders(getPurchaseOrders());
-    setSupplierPrices(getSupplierPrices());
-    setPayments(getSupplierPayments());
+  const loadLocalSlices = React.useCallback(async () => {
+    try {
+      const [sups, orders, prices, pays] = await Promise.all([
+        getSuppliers(),
+        getPurchaseOrders(),
+        getSupplierPrices(),
+        getSupplierPayments(),
+      ]);
+      setSuppliers(sups);
+      setPurchaseOrders(orders);
+      setSupplierPrices(prices);
+      setPayments(pays);
+    } catch (error) {
+      console.error(error);
+    }
   }, []);
 
   const loadAll = React.useCallback(async () => {
@@ -204,7 +214,7 @@ export function PurchasingPage() {
     try {
       const prodRes = await apiClient.get<{ data: Product[] }>("/products?take=500");
       setProducts(extractListData(prodRes));
-      loadLocalSlices();
+      await loadLocalSlices();
     } catch (error) {
       console.error(error);
       toast.error(t.messages.error.fetchFailed);
@@ -215,9 +225,12 @@ export function PurchasingPage() {
 
   React.useEffect(() => {
     void loadAll();
-    window.addEventListener(WAREHOUSE_UPDATED_EVENT, loadLocalSlices);
+    const onWh = () => {
+      void loadLocalSlices();
+    };
+    window.addEventListener(WAREHOUSE_UPDATED_EVENT, onWh);
     return () => {
-      window.removeEventListener(WAREHOUSE_UPDATED_EVENT, loadLocalSlices);
+      window.removeEventListener(WAREHOUSE_UPDATED_EVENT, onWh);
     };
   }, [loadAll, loadLocalSlices]);
 
@@ -325,18 +338,25 @@ export function PurchasingPage() {
     setSupplierModalOpen(true);
   };
 
-  const handleSaveSupplier = (e: React.FormEvent) => {
+  const handleSaveSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supForm.name.trim() || !supForm.phone.trim()) {
       toast.error(t.validation.required);
       return;
     }
-    saveSupplier(supForm, editingSupplier?.id);
-    toast.success(
-      editingSupplier ? t.messages.success.updated : t.messages.success.created,
-    );
-    setSupplierModalOpen(false);
-    setEditingSupplier(undefined);
+    try {
+      await saveSupplier(supForm, editingSupplier?.id);
+      toast.success(
+        editingSupplier ? t.messages.success.updated : t.messages.success.created,
+      );
+      setSupplierModalOpen(false);
+      setEditingSupplier(undefined);
+      await loadLocalSlices();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t.messages.error.general,
+      );
+    }
   };
 
   const openNewPoModal = () => {
@@ -372,7 +392,7 @@ export function PurchasingPage() {
     setPoModalOpen(true);
   };
 
-  const handleCreatePo = (e: React.FormEvent) => {
+  const handleCreatePo = async (e: React.FormEvent) => {
     e.preventDefault();
     const supplier = supplierById.get(poSupplierId);
     if (!supplier || poItems.length === 0) {
@@ -399,20 +419,29 @@ export function PurchasingPage() {
       return;
     }
 
-    const po = createPurchaseOrder({
-      supplier,
-      items: validItems,
-      stage: poInitialStage,
-      requestedBy: user?.name || "مسؤول المشتريات",
-      actorRole: poInitialStage === "APPROVED" ? "MANAGEMENT" : "WAREHOUSE",
-      expectedDeliveryDate: poExpectedDate || undefined,
-      discount: poDiscount,
-      sentVia: poInitialStage === "SENT" ? "WHATSAPP" : "MANUAL",
-      notes: poNotes.trim() || undefined,
-    });
+    let po: PurchaseOrder;
+    try {
+      po = await createPurchaseOrder({
+        supplier,
+        items: validItems,
+        stage: poInitialStage,
+        requestedBy: user?.name || "مسؤول المشتريات",
+        actorRole: poInitialStage === "APPROVED" ? "MANAGEMENT" : "WAREHOUSE",
+        expectedDeliveryDate: poExpectedDate || undefined,
+        discount: poDiscount,
+        sentVia: poInitialStage === "SENT" ? "WHATSAPP" : "MANUAL",
+        notes: poNotes.trim() || undefined,
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t.messages.error.general,
+      );
+      return;
+    }
 
     toast.success(`تم إنشاء أمر الشراء ${po.poNumber}`);
     setPoModalOpen(false);
+    await loadLocalSlices();
 
     if (poInitialStage === "SENT") {
       const msg = purchaseOrderWhatsappMessage({
@@ -468,23 +497,32 @@ export function PurchasingPage() {
       return;
     }
 
-    if (po.stage === "REQUEST" || po.stage === "APPROVED") {
-      advancePurchaseOrderStage({
-        poId: po.id,
-        nextStage: "SENT",
-        actorName: user?.name || "مسؤول المخزن",
-        actorRole: "WAREHOUSE",
-        note: "تم إرسال أمر الشراء للمورد عبر واتساب",
-        sentVia: "WHATSAPP",
-      });
-    } else {
-      addPurchaseOrderFollowUpNote({
-        poId: po.id,
-        actorName: user?.name || "مسؤول المخزن",
-        actorRole: "WAREHOUSE",
-        note: "تم إرسال رسالة متابعة عبر واتساب للمورد",
-      });
-    }
+    void (async () => {
+      try {
+        if (po.stage === "REQUEST" || po.stage === "APPROVED") {
+          await advancePurchaseOrderStage({
+            poId: po.id,
+            nextStage: "SENT",
+            actorName: user?.name || "مسؤول المخزن",
+            actorRole: "WAREHOUSE",
+            note: "تم إرسال أمر الشراء للمورد عبر واتساب",
+            sentVia: "WHATSAPP",
+          });
+        } else {
+          await addPurchaseOrderFollowUpNote({
+            poId: po.id,
+            actorName: user?.name || "مسؤول المخزن",
+            actorRole: "WAREHOUSE",
+            note: "تم إرسال رسالة متابعة عبر واتساب للمورد",
+          });
+        }
+        await loadLocalSlices();
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : t.messages.error.general,
+        );
+      }
+    })();
     window.open(href, "_blank", "noopener,noreferrer");
   };
 
@@ -567,37 +605,51 @@ export function PurchasingPage() {
     }
   };
 
-  const handleAddFollowUp = (e: React.FormEvent) => {
+  const handleAddFollowUp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detailPo || !followUpNote.trim()) return;
-    addPurchaseOrderFollowUpNote({
-      poId: detailPo.id,
-      actorName:
-        followUpRole === "SUPPLIER"
-          ? detailPo.supplierName
-          : user?.name || ROLE_LABELS[followUpRole],
-      actorRole: followUpRole,
-      note: followUpNote.trim(),
-    });
-    setFollowUpNote("");
-    toast.success("تمت إضافة التحديث إلى سجل المتابعة");
+    try {
+      await addPurchaseOrderFollowUpNote({
+        poId: detailPo.id,
+        actorName:
+          followUpRole === "SUPPLIER"
+            ? detailPo.supplierName
+            : user?.name || ROLE_LABELS[followUpRole],
+        actorRole: followUpRole,
+        note: followUpNote.trim(),
+      });
+      setFollowUpNote("");
+      toast.success("تمت إضافة التحديث إلى سجل المتابعة");
+      await loadLocalSlices();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t.messages.error.general,
+      );
+    }
   };
 
-  const handleSaveQuote = (e: React.FormEvent) => {
+  const handleSaveQuote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quoteSupplierId || !quoteProductId || quoteUnitCost <= 0) {
       toast.error(t.validation.required);
       return;
     }
-    upsertSupplierPrice({
-      supplierId: quoteSupplierId,
-      productId: quoteProductId,
-      unitCost: quoteUnitCost,
-      minOrderQty: Math.max(1, quoteMinQty),
-      leadTimeDays: Math.max(1, quoteLeadDays),
-    });
-    toast.success("تم حفظ عرض سعر المورد");
-    setPriceModalOpen(false);
+    try {
+      await upsertSupplierPrice({
+        supplierId: quoteSupplierId,
+        productId: quoteProductId,
+        unitCost: quoteUnitCost,
+        minOrderQty: Math.max(1, quoteMinQty),
+        leadTimeDays: Math.max(1, quoteLeadDays),
+      });
+      toast.success("تم حفظ عرض سعر المورد");
+      setPriceModalOpen(false);
+      await loadLocalSlices();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t.messages.error.general,
+      );
+    }
   };
 
   const openPaymentModal = (po?: PurchaseOrder, supplierId?: string) => {
@@ -611,23 +663,31 @@ export function PurchasingPage() {
     setPaymentModalOpen(true);
   };
 
-  const handleRecordPayment = (e: React.FormEvent) => {
+  const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!paySupplierId || payAmount <= 0) {
       toast.error(t.validation.required);
       return;
     }
-    recordSupplierPayment({
-      supplierId: paySupplierId,
-      purchaseOrderId: payPo?.id,
-      amount: payAmount,
-      method: payMethod,
-      reference: payRef.trim() || undefined,
-      notes: payNotes.trim() || undefined,
-      paidBy: user?.name || "المحاسب",
-    });
-    toast.success("تم تسجيل الدفعة للمورد");
-    setPaymentModalOpen(false);
+    try {
+      await recordSupplierPayment({
+        supplierId: paySupplierId,
+        purchaseOrderId: payPo?.id,
+        amount: payAmount,
+        method: payMethod,
+        reference: payRef.trim() || undefined,
+        notes: payNotes.trim() || undefined,
+        paidBy: user?.name || "المحاسب",
+      });
+      toast.success("تم تسجيل الدفعة للمورد");
+      setPaymentModalOpen(false);
+      await loadLocalSlices();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t.messages.error.general,
+      );
+      return;
+    }
   };
 
   // Price Matrix grouped by product
@@ -895,15 +955,26 @@ export function PurchasingPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() =>
-                              advancePurchaseOrderStage({
-                                poId: po.id,
-                                nextStage: "APPROVED",
-                                actorName: user?.name || "الإدارة",
-                                actorRole: "MANAGEMENT",
-                                note: "تم اعتماد طلب الشراء من الإدارة",
-                              })
-                            }
+                            onClick={() => {
+                              void (async () => {
+                                try {
+                                  await advancePurchaseOrderStage({
+                                    poId: po.id,
+                                    nextStage: "APPROVED",
+                                    actorName: user?.name || "الإدارة",
+                                    actorRole: "MANAGEMENT",
+                                    note: "تم اعتماد طلب الشراء من الإدارة",
+                                  });
+                                  await loadLocalSlices();
+                                } catch (error) {
+                                  toast.error(
+                                    error instanceof Error
+                                      ? error.message
+                                      : t.messages.error.general,
+                                  );
+                                }
+                              })();
+                            }}
                           >
                             <CheckCircle2 className="ml-1 size-4" />
                             اعتماد الإدارة
@@ -1184,7 +1255,20 @@ export function PurchasingPage() {
                                   size="sm"
                                   variant="ghost"
                                   className="text-destructive"
-                                  onClick={() => deleteSupplierPrice(q.id)}
+                                  onClick={() => {
+                                    void (async () => {
+                                      try {
+                                        await deleteSupplierPrice(q.id);
+                                        await loadLocalSlices();
+                                      } catch (error) {
+                                        toast.error(
+                                          error instanceof Error
+                                            ? error.message
+                                            : t.messages.error.general,
+                                        );
+                                      }
+                                    })();
+                                  }}
                                 >
                                   <Trash2 className="size-3.5" />
                                 </Button>
@@ -1734,15 +1818,27 @@ export function PurchasingPage() {
                       key={st}
                       size="sm"
                       variant={detailPo.stage === st ? "default" : "outline"}
-                      onClick={() =>
-                        advancePurchaseOrderStage({
-                          poId: detailPo.id,
-                          nextStage: st,
-                          actorName: user?.name || "المسؤول",
-                          actorRole: st === "CONFIRMED" ? "SUPPLIER" : "MANAGEMENT",
-                          note: `تم تغيير الحالة إلى: ${t.purchasing.stages[st]}`,
-                        })
-                      }
+                      onClick={() => {
+                        void (async () => {
+                          try {
+                            await advancePurchaseOrderStage({
+                              poId: detailPo.id,
+                              nextStage: st,
+                              actorName: user?.name || "المسؤول",
+                              actorRole:
+                                st === "CONFIRMED" ? "SUPPLIER" : "MANAGEMENT",
+                              note: `تم تغيير الحالة إلى: ${t.purchasing.stages[st]}`,
+                            });
+                            await loadLocalSlices();
+                          } catch (error) {
+                            toast.error(
+                              error instanceof Error
+                                ? error.message
+                                : t.messages.error.general,
+                            );
+                          }
+                        })();
+                      }}
                     >
                       {t.purchasing.stages[st]}
                     </Button>
@@ -2092,11 +2188,21 @@ export function PurchasingPage() {
         cancelText={t.actions.cancel}
         variant="destructive"
         onConfirm={() => {
-          if (deletingSupplier) {
-            deleteSupplier(deletingSupplier.id);
-            toast.success(t.messages.success.deleted);
-            setDeletingSupplier(undefined);
-          }
+          if (!deletingSupplier) return;
+          void (async () => {
+            try {
+              await deleteSupplier(deletingSupplier.id);
+              toast.success(t.messages.success.deleted);
+              setDeletingSupplier(undefined);
+              await loadLocalSlices();
+            } catch (error) {
+              toast.error(
+                error instanceof Error
+                  ? error.message
+                  : t.messages.error.general,
+              );
+            }
+          })();
         }}
       />
     </div>

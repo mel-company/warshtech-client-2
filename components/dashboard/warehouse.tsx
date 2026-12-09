@@ -202,16 +202,25 @@ export function WarehousePage() {
   const [barcodeScanInput, setBarcodeScanInput] = React.useState("");
   const [isFinalizingCount, setIsFinalizingCount] = React.useState(false);
 
-  const loadLocalSlices = React.useCallback(() => {
+  const loadLocalSlices = React.useCallback(async () => {
     setMetaMap(getProductMetaMap());
-    setSuppliers(getSuppliers());
-    setSupplierPrices(getSupplierPrices());
-    setMovements(getStockMovements());
     const counts = getStockCounts();
     setStockCounts(counts);
     if (!activeCountId && counts.length > 0) {
       const draft = counts.find((c) => c.status === "DRAFT");
       if (draft) setActiveCountId(draft.id);
+    }
+    try {
+      const [sups, prices, movs] = await Promise.all([
+        getSuppliers(),
+        getSupplierPrices(),
+        getStockMovements(),
+      ]);
+      setSuppliers(sups);
+      setSupplierPrices(prices);
+      setMovements(movs);
+    } catch (error) {
+      console.error(error);
     }
   }, [activeCountId]);
 
@@ -228,7 +237,7 @@ export function WarehousePage() {
       ]);
       setProducts(extractListData(prodRes));
       setInvoices(extractListData(invRes));
-      loadLocalSlices();
+      await loadLocalSlices();
     } catch (error) {
       console.error(error);
       toast.error(t.messages.error.fetchFailed);
@@ -239,9 +248,12 @@ export function WarehousePage() {
 
   React.useEffect(() => {
     void loadAll();
-    window.addEventListener(WAREHOUSE_UPDATED_EVENT, loadLocalSlices);
+    const onWh = () => {
+      void loadLocalSlices();
+    };
+    window.addEventListener(WAREHOUSE_UPDATED_EVENT, onWh);
     return () => {
-      window.removeEventListener(WAREHOUSE_UPDATED_EVENT, loadLocalSlices);
+      window.removeEventListener(WAREHOUSE_UPDATED_EVENT, onWh);
     };
   }, [loadAll, loadLocalSlices]);
 
@@ -305,7 +317,7 @@ export function WarehousePage() {
 
   const sym = t.currency.symbol;
 
-  const dispatchInstantSupplierOrder = (
+  const dispatchInstantSupplierOrder = async (
     item: ProductIntelligence,
     supplierOverride?: Supplier,
     openWhatsapp = true,
@@ -329,70 +341,84 @@ export function WarehousePage() {
     );
     const unitCost = quote?.unitCost ?? Number(item.product.costPrice) ?? 0;
 
-    const po = createPurchaseOrder({
-      supplier,
-      items: [
-        {
-          productId: item.product.id,
-          productName: item.product.name,
-          barcode: item.product.barcode,
-          unit: item.product.unit,
-          orderedQty: qty,
-          unitCost,
-        },
-      ],
-      stage: openWhatsapp ? "SENT" : "REQUEST",
-      requestedBy: user?.name || "مسؤول المخزن",
-      actorRole: "WAREHOUSE",
-      sentVia: openWhatsapp ? "WHATSAPP" : "MANUAL",
-      initialNote: openWhatsapp
-        ? `تم إنشاء وإرسال طلب توريد فوري بضغطة زر (${item.reorderUrgency})`
-        : "تم رفع طلب شراء تلقائي من مركز تنبيهات المخزون",
-    });
-
-    toast.success(
-      `تم إنشاء أمر الشراء ${po.poNumber} للمورد ${supplier.name}`,
-    );
-
-    if (openWhatsapp) {
-      const msg = purchaseOrderWhatsappMessage({
-        workshopName: tenant?.name,
-        poNumber: po.poNumber,
-        supplierName: supplier.name,
+    try {
+      const po = await createPurchaseOrder({
+        supplier,
         items: [
           {
-            name: item.product.name,
-            qty,
-            unit: t.products.units[item.product.unit],
+            productId: item.product.id,
+            productName: item.product.name,
+            barcode: item.product.barcode,
+            unit: item.product.unit,
+            orderedQty: qty,
             unitCost,
           },
         ],
-        totalAmount: po.totalAmount,
-        currency: sym,
-        expectedDate: po.expectedDeliveryDate,
+        stage: openWhatsapp ? "SENT" : "REQUEST",
+        requestedBy: user?.name || "مسؤول المخزن",
+        actorRole: "WAREHOUSE",
+        sentVia: openWhatsapp ? "WHATSAPP" : "MANUAL",
+        initialNote: openWhatsapp
+          ? `تم إنشاء وإرسال طلب توريد فوري بضغطة زر (${item.reorderUrgency})`
+          : "تم رفع طلب شراء تلقائي من مركز تنبيهات المخزون",
       });
-      const href = whatsappHref(supplier.whatsapp || supplier.phone, msg);
-      if (href) {
-        window.open(href, "_blank", "noopener,noreferrer");
-      } else {
-        toast.info("تم حفظ أمر الشراء، لكن رقم واتساب المورد غير مكتمل.");
+
+      toast.success(
+        `تم إنشاء أمر الشراء ${po.poNumber} للمورد ${supplier.name}`,
+      );
+
+      if (openWhatsapp) {
+        const msg = purchaseOrderWhatsappMessage({
+          workshopName: tenant?.name,
+          poNumber: po.poNumber,
+          supplierName: supplier.name,
+          items: [
+            {
+              name: item.product.name,
+              qty,
+              unit: t.products.units[item.product.unit],
+              unitCost,
+            },
+          ],
+          totalAmount: po.totalAmount,
+          currency: sym,
+          expectedDate: po.expectedDeliveryDate,
+        });
+        const href = whatsappHref(supplier.whatsapp || supplier.phone, msg);
+        if (href) {
+          window.open(href, "_blank", "noopener,noreferrer");
+        } else {
+          toast.info("تم حفظ أمر الشراء، لكن رقم واتساب المورد غير مكتمل.");
+        }
       }
+      await loadLocalSlices();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t.messages.error.general,
+      );
     }
   };
 
-  const handleQuickSupplierSave = (e: React.FormEvent) => {
+  const handleQuickSupplierSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickSupForm.name.trim() || !quickSupForm.phone.trim()) {
       toast.error(t.validation.required);
       return;
     }
-    const created = saveSupplier(quickSupForm);
-    setQuickSupplierOpen(false);
-    setQuickSupForm((prev) => ({ ...prev, name: "", phone: "", whatsapp: "" }));
-    if (pendingOrderItem) {
-      const target = pendingOrderItem;
-      setPendingOrderItem(null);
-      dispatchInstantSupplierOrder(target, created, true);
+    try {
+      const created = await saveSupplier(quickSupForm);
+      setQuickSupplierOpen(false);
+      setQuickSupForm((prev) => ({ ...prev, name: "", phone: "", whatsapp: "" }));
+      await loadLocalSlices();
+      if (pendingOrderItem) {
+        const target = pendingOrderItem;
+        setPendingOrderItem(null);
+        await dispatchInstantSupplierOrder(target, created, true);
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t.messages.error.general,
+      );
     }
   };
 

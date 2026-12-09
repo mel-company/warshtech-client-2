@@ -5,7 +5,6 @@ import type {
   ProductExtendedMeta,
   PurchaseOrder,
   PurchaseOrderEvent,
-  PurchaseOrderItem,
   PurchaseOrderStage,
   StockCount,
   StockCountItem,
@@ -44,7 +43,9 @@ function readSlice<T>(slice: string, fallback: T): T {
 function writeSlice<T>(slice: string, value: T): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(storageKey(slice), JSON.stringify(value));
-  window.dispatchEvent(new CustomEvent(WAREHOUSE_UPDATED_EVENT, { detail: { slice } }));
+  window.dispatchEvent(
+    new CustomEvent(WAREHOUSE_UPDATED_EVENT, { detail: { slice } }),
+  );
 }
 
 function createId(prefix: string): string {
@@ -54,8 +55,15 @@ function createId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function emitWarehouseUpdated(slice: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(WAREHOUSE_UPDATED_EVENT, { detail: { slice } }),
+  );
+}
+
 // -----------------------------------------------------------------------------
-// Extended Product Metadata (Brand, Origin, Category, Location, Alternatives)
+// Extended Product Metadata (still local — lightweight)
 // -----------------------------------------------------------------------------
 
 export function getProductMetaMap(): Record<string, ProductExtendedMeta> {
@@ -79,113 +87,93 @@ export function saveProductMeta(
 }
 
 // -----------------------------------------------------------------------------
-// Suppliers
+// Suppliers (server)
 // -----------------------------------------------------------------------------
 
-export function getSuppliers(): Supplier[] {
-  return readSlice<Supplier[]>("suppliers", []);
+export async function getSuppliers(): Promise<Supplier[]> {
+  const data = await apiClient.get<Supplier[]>("/warehouse/suppliers");
+  return Array.isArray(data) ? data : [];
 }
 
-export function saveSupplier(
+export async function saveSupplier(
   data: SupplierFormData,
   existingId?: string,
-): Supplier {
-  const list = getSuppliers();
-  const now = new Date().toISOString();
-  if (existingId) {
-    const idx = list.findIndex((s) => s.id === existingId);
-    if (idx >= 0) {
-      const updated: Supplier = {
-        ...list[idx],
-        ...data,
-        updatedAt: now,
-      };
-      list[idx] = updated;
-      writeSlice("suppliers", list);
-      return updated;
-    }
-  }
-  const created: Supplier = {
-    ...data,
-    id: createId("sup"),
-    createdAt: now,
-    updatedAt: now,
-  };
-  writeSlice("suppliers", [created, ...list]);
-  return created;
+): Promise<Supplier> {
+  const saved = existingId
+    ? await apiClient.patch<Supplier>(
+        `/warehouse/suppliers/${encodeURIComponent(existingId)}`,
+        data,
+      )
+    : await apiClient.post<Supplier>("/warehouse/suppliers", data);
+  emitWarehouseUpdated("suppliers");
+  return saved;
 }
 
-export function deleteSupplier(id: string): void {
-  const list = getSuppliers().filter((s) => s.id !== id);
-  writeSlice("suppliers", list);
+export async function deleteSupplier(id: string): Promise<void> {
+  await apiClient.delete(`/warehouse/suppliers/${encodeURIComponent(id)}`);
+  emitWarehouseUpdated("suppliers");
 }
 
 // -----------------------------------------------------------------------------
-// Supplier Price Quotes (Price Comparison Matrix)
+// Supplier prices (server)
 // -----------------------------------------------------------------------------
 
-export function getSupplierPrices(): SupplierProductPrice[] {
-  return readSlice<SupplierProductPrice[]>("supplier_prices", []);
+export async function getSupplierPrices(): Promise<SupplierProductPrice[]> {
+  const data = await apiClient.get<SupplierProductPrice[]>("/warehouse/prices");
+  return Array.isArray(data) ? data : [];
 }
 
-export function upsertSupplierPrice(input: {
+export async function upsertSupplierPrice(input: {
   supplierId: string;
   productId: string;
   unitCost: number;
   minOrderQty: number;
   leadTimeDays: number;
   notes?: string;
-}): SupplierProductPrice {
-  const list = getSupplierPrices();
-  const now = new Date().toISOString();
-  const idx = list.findIndex(
-    (p) => p.supplierId === input.supplierId && p.productId === input.productId,
+}): Promise<SupplierProductPrice> {
+  const saved = await apiClient.post<SupplierProductPrice>(
+    "/warehouse/prices",
+    input,
   );
-  if (idx >= 0) {
-    const updated: SupplierProductPrice = {
-      ...list[idx],
-      ...input,
-      updatedAt: now,
-    };
-    list[idx] = updated;
-    writeSlice("supplier_prices", list);
-    return updated;
-  }
-  const created: SupplierProductPrice = {
-    id: createId("sp"),
-    ...input,
-    updatedAt: now,
-  };
-  writeSlice("supplier_prices", [created, ...list]);
-  return created;
+  emitWarehouseUpdated("supplier_prices");
+  return saved;
 }
 
-export function deleteSupplierPrice(id: string): void {
-  writeSlice(
-    "supplier_prices",
-    getSupplierPrices().filter((p) => p.id !== id),
-  );
+export async function deleteSupplierPrice(id: string): Promise<void> {
+  await apiClient.delete(`/warehouse/prices/${encodeURIComponent(id)}`);
+  emitWarehouseUpdated("supplier_prices");
 }
 
 // -----------------------------------------------------------------------------
-// Stock Movements (Ledger)
+// Stock movements (server)
 // -----------------------------------------------------------------------------
 
-export function getStockMovements(): StockMovement[] {
-  return readSlice<StockMovement[]>("stock_movements", []);
+export async function getStockMovements(): Promise<StockMovement[]> {
+  const data = await apiClient.get<StockMovement[]>(
+    "/warehouse/movements?take=500",
+  );
+  return Array.isArray(data) ? data : [];
 }
 
-export function appendStockMovement(
-  movement: Omit<StockMovement, "id" | "createdAt">,
-): StockMovement {
-  const list = getStockMovements();
-  const created: StockMovement = {
-    ...movement,
-    id: createId("mov"),
-    createdAt: new Date().toISOString(),
-  };
-  writeSlice("stock_movements", [created, ...list].slice(0, 1000));
-  return created;
+export async function appendStockMovement(
+  movement: Omit<StockMovement, "id" | "createdAt"> & {
+    applyToStock?: boolean;
+  },
+): Promise<StockMovement> {
+  const res = await apiClient.post<{
+    movement: StockMovement;
+    product: Product;
+  }>("/warehouse/movements", {
+    productId: movement.productId,
+    type: movement.type,
+    qtyDelta: movement.qtyDelta,
+    performedBy: movement.performedBy,
+    location: movement.location,
+    notes: movement.notes,
+    applyToStock: movement.applyToStock ?? false,
+  });
+  emitWarehouseUpdated("stock_movements");
+  return res.movement;
 }
 
 export async function recordManualStockAdjustment(input: {
@@ -196,32 +184,20 @@ export async function recordManualStockAdjustment(input: {
   location?: string;
   notes?: string;
 }): Promise<Product> {
-  const previousStock = Number(input.product.stock) || 0;
-  const newStock = Math.max(0, previousStock + input.qtyDelta);
-  const actualDelta = newStock - previousStock;
-
-  const updated = await apiClient.patch<Product>(
-    `/products/${encodeURIComponent(input.product.id)}`,
-    { stock: newStock },
-  );
-
-  appendStockMovement({
+  const res = await apiClient.post<{
+    movement: StockMovement;
+    product: Product;
+  }>("/warehouse/movements", {
     productId: input.product.id,
-    productName: input.product.name,
-    barcode: input.product.barcode,
     type: input.type,
-    qtyDelta: actualDelta,
-    previousStock,
-    newStock,
-    unitCost: Number(input.product.costPrice) || 0,
-    referenceType: "MANUAL",
-    referenceLabel: "تعديل مخزني",
+    qtyDelta: input.qtyDelta,
+    performedBy: input.performedBy,
     location: input.location,
     notes: input.notes,
-    performedBy: input.performedBy,
+    applyToStock: true,
   });
-
-  return updated;
+  emitWarehouseUpdated("stock_movements");
+  return res.product;
 }
 
 export async function applyDeadStockClearancePrice(input: {
@@ -240,20 +216,17 @@ export async function applyDeadStockClearancePrice(input: {
 }
 
 // -----------------------------------------------------------------------------
-// Purchase Orders & Multi-Party Live Tracking
+// Purchase orders (server)
 // -----------------------------------------------------------------------------
 
-export function getPurchaseOrders(): PurchaseOrder[] {
-  return readSlice<PurchaseOrder[]>("purchase_orders", []);
+export async function getPurchaseOrders(): Promise<PurchaseOrder[]> {
+  const data = await apiClient.get<PurchaseOrder[]>(
+    "/warehouse/purchase-orders",
+  );
+  return Array.isArray(data) ? data : [];
 }
 
-function nextPoNumber(existing: PurchaseOrder[]): string {
-  const year = new Date().getFullYear();
-  const seq = existing.length + 1;
-  return `PO-${year}-${String(seq).padStart(4, "0")}`;
-}
-
-export function createPurchaseOrder(input: {
+export async function createPurchaseOrder(input: {
   supplier: Supplier;
   items: Array<{
     productId: string;
@@ -271,261 +244,103 @@ export function createPurchaseOrder(input: {
   sentVia?: PurchaseOrder["sentVia"];
   notes?: string;
   initialNote?: string;
-}): PurchaseOrder {
-  const list = getPurchaseOrders();
-  const now = new Date().toISOString();
-  const stage: PurchaseOrderStage = input.stage ?? "REQUEST";
-  const items: PurchaseOrderItem[] = input.items.map((it) => ({
-    productId: it.productId,
-    productName: it.productName,
-    barcode: it.barcode,
-    unit: it.unit,
-    orderedQty: it.orderedQty,
-    receivedQty: 0,
-    unitCost: it.unitCost,
-    totalCost: it.orderedQty * it.unitCost,
-  }));
-  const subtotal = items.reduce((s, it) => s + it.totalCost, 0);
-  const discount = Math.max(0, input.discount ?? 0);
-  const totalAmount = Math.max(0, subtotal - discount);
-
-  const expectedDate =
-    input.expectedDeliveryDate ||
-    new Date(
-      Date.now() + (input.supplier.leadTimeDays || 3) * 86_400_000,
-    )
-      .toISOString()
-      .slice(0, 10);
-
-  const initialEvent: PurchaseOrderEvent = {
-    id: createId("poe"),
-    stage,
-    actorName: input.requestedBy,
-    actorRole: input.actorRole ?? "WAREHOUSE",
-    note:
-      input.initialNote ||
-      (stage === "SENT"
-        ? "تم إنشاء وإرسال طلب الشراء مباشرة للمورد"
-        : "تم إنشاء طلب الشراء"),
-    createdAt: now,
-  };
-
-  const created: PurchaseOrder = {
-    id: createId("po"),
-    poNumber: nextPoNumber(list),
-    stage,
-    supplierId: input.supplier.id,
-    supplierName: input.supplier.name,
-    supplierPhone: input.supplier.whatsapp || input.supplier.phone,
-    branchId: getSelectedBranchId(),
-    requestedBy: input.requestedBy,
-    approvedBy: stage !== "REQUEST" ? input.requestedBy : undefined,
-    expectedDeliveryDate: expectedDate,
-    sentVia: input.sentVia,
-    items,
-    subtotal,
-    discount,
-    totalAmount,
-    paidAmount: 0,
-    paymentStatus: "UNPAID",
-    notes: input.notes,
-    timeline: [initialEvent],
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  writeSlice("purchase_orders", [created, ...list]);
+}): Promise<PurchaseOrder> {
+  const created = await apiClient.post<PurchaseOrder>(
+    "/warehouse/purchase-orders",
+    {
+      supplierId: input.supplier.id,
+      items: input.items,
+      stage: input.stage,
+      requestedBy: input.requestedBy,
+      actorRole: input.actorRole,
+      expectedDeliveryDate: input.expectedDeliveryDate,
+      discount: input.discount,
+      sentVia: input.sentVia,
+      notes: input.notes,
+      initialNote: input.initialNote,
+      branchId: getSelectedBranchId(),
+    },
+  );
+  emitWarehouseUpdated("purchase_orders");
   return created;
 }
 
-export function advancePurchaseOrderStage(input: {
+export async function advancePurchaseOrderStage(input: {
   poId: string;
   nextStage: PurchaseOrderStage;
   actorName: string;
   actorRole: PurchaseOrderEvent["actorRole"];
   note: string;
   sentVia?: PurchaseOrder["sentVia"];
-}): PurchaseOrder | null {
-  const list = getPurchaseOrders();
-  const idx = list.findIndex((p) => p.id === input.poId);
-  if (idx < 0) return null;
-  const current = list[idx];
-  const now = new Date().toISOString();
-
-  const event: PurchaseOrderEvent = {
-    id: createId("poe"),
-    stage: input.nextStage,
-    actorName: input.actorName,
-    actorRole: input.actorRole,
-    note: input.note,
-    createdAt: now,
-  };
-
-  const updated: PurchaseOrder = {
-    ...current,
-    stage: input.nextStage,
-    approvedBy:
-      input.nextStage === "APPROVED" ? input.actorName : current.approvedBy,
-    sentVia: input.sentVia ?? current.sentVia,
-    timeline: [event, ...current.timeline],
-    updatedAt: now,
-  };
-  list[idx] = updated;
-  writeSlice("purchase_orders", list);
+}): Promise<PurchaseOrder | null> {
+  const updated = await apiClient.post<PurchaseOrder>(
+    `/warehouse/purchase-orders/${encodeURIComponent(input.poId)}/advance`,
+    {
+      nextStage: input.nextStage,
+      actorName: input.actorName,
+      actorRole: input.actorRole,
+      note: input.note,
+      sentVia: input.sentVia,
+    },
+  );
+  emitWarehouseUpdated("purchase_orders");
   return updated;
 }
 
-export function addPurchaseOrderFollowUpNote(input: {
+export async function addPurchaseOrderFollowUpNote(input: {
   poId: string;
   actorName: string;
   actorRole: PurchaseOrderEvent["actorRole"];
   note: string;
-}): PurchaseOrder | null {
-  const list = getPurchaseOrders();
-  const idx = list.findIndex((p) => p.id === input.poId);
-  if (idx < 0) return null;
-  const current = list[idx];
-  const now = new Date().toISOString();
-
-  const event: PurchaseOrderEvent = {
-    id: createId("poe"),
-    stage: current.stage,
-    actorName: input.actorName,
-    actorRole: input.actorRole,
-    note: input.note,
-    createdAt: now,
-  };
-
-  const updated: PurchaseOrder = {
-    ...current,
-    timeline: [event, ...current.timeline],
-    updatedAt: now,
-  };
-  list[idx] = updated;
-  writeSlice("purchase_orders", list);
+}): Promise<PurchaseOrder | null> {
+  const updated = await apiClient.post<PurchaseOrder>(
+    `/warehouse/purchase-orders/${encodeURIComponent(input.poId)}/follow-up`,
+    {
+      actorName: input.actorName,
+      actorRole: input.actorRole,
+      note: input.note,
+    },
+  );
+  emitWarehouseUpdated("purchase_orders");
   return updated;
 }
 
 export async function receivePurchaseOrderGoods(input: {
   poId: string;
-  receipts: Array<{ productId: string; receiveNowQty: number; unitCost?: number }>;
+  receipts: Array<{
+    productId: string;
+    receiveNowQty: number;
+    unitCost?: number;
+  }>;
   products: Product[];
   actorName: string;
   updateCostPrice?: boolean;
   note?: string;
 }): Promise<PurchaseOrder | null> {
-  const list = getPurchaseOrders();
-  const idx = list.findIndex((p) => p.id === input.poId);
-  if (idx < 0) return null;
-  const current = list[idx];
-  const now = new Date().toISOString();
-
-  const productMap = new Map(input.products.map((p) => [p.id, p]));
-  const receiptMap = new Map(input.receipts.map((r) => [r.productId, r]));
-
-  const updatedItems: PurchaseOrderItem[] = [];
-  for (const item of current.items) {
-    const rec = receiptMap.get(item.productId);
-    const receiveNow = Math.max(0, rec?.receiveNowQty ?? 0);
-    const newUnitCost = rec?.unitCost ?? item.unitCost;
-    const newReceivedQty = Math.min(
-      item.orderedQty,
-      item.receivedQty + receiveNow,
-    );
-    const actualDelta = newReceivedQty - item.receivedQty;
-
-    if (actualDelta > 0) {
-      const prod = productMap.get(item.productId);
-      if (prod) {
-        const previousStock = Number(prod.stock) || 0;
-        const newStock = previousStock + actualDelta;
-        const patchBody: { stock: number; costPrice?: number } = {
-          stock: newStock,
-        };
-        if (input.updateCostPrice && newUnitCost > 0) {
-          patchBody.costPrice = newUnitCost;
-        }
-        await apiClient.patch(
-          `/products/${encodeURIComponent(prod.id)}`,
-          patchBody,
-        );
-
-        appendStockMovement({
-          productId: prod.id,
-          productName: prod.name,
-          barcode: prod.barcode,
-          type: "IN_PURCHASE",
-          qtyDelta: actualDelta,
-          previousStock,
-          newStock,
-          unitCost: newUnitCost,
-          referenceType: "PO",
-          referenceId: current.id,
-          referenceLabel: current.poNumber,
-          notes: `استلام بضاعة من المورد: ${current.supplierName}`,
-          performedBy: input.actorName,
-        });
-
-        saveProductMeta(prod.id, { lastRestockedAt: now });
-      }
-    }
-
-    updatedItems.push({
-      ...item,
-      receivedQty: newReceivedQty,
-      unitCost: newUnitCost,
-      totalCost: item.orderedQty * newUnitCost,
-    });
-  }
-
-  const allReceived = updatedItems.every((i) => i.receivedQty >= i.orderedQty);
-  const anyReceived = updatedItems.some((i) => i.receivedQty > 0);
-  const nextStage: PurchaseOrderStage = allReceived
-    ? "RECEIVED"
-    : anyReceived
-      ? "PARTIAL"
-      : current.stage;
-
-  const subtotal = updatedItems.reduce((s, i) => s + i.totalCost, 0);
-  const totalAmount = Math.max(0, subtotal - current.discount);
-
-  const event: PurchaseOrderEvent = {
-    id: createId("poe"),
-    stage: nextStage,
-    actorName: input.actorName,
-    actorRole: "WAREHOUSE",
-    note:
-      input.note ||
-      (allReceived
-        ? "تم استلام كامل الكميات وتحديث المخزون الفعلي"
-        : "تم تسجيل استلام جزئي للبضاعة وتحديث المخزون"),
-    createdAt: now,
-  };
-
-  const updated: PurchaseOrder = {
-    ...current,
-    stage: nextStage,
-    items: updatedItems,
-    subtotal,
-    totalAmount,
-    timeline: [event, ...current.timeline],
-    updatedAt: now,
-  };
-
-  list[idx] = updated;
-  writeSlice("purchase_orders", list);
+  const updated = await apiClient.post<PurchaseOrder>(
+    `/warehouse/purchase-orders/${encodeURIComponent(input.poId)}/receive`,
+    {
+      receipts: input.receipts,
+      actorName: input.actorName,
+      updateCostPrice: input.updateCostPrice,
+      note: input.note,
+    },
+  );
+  emitWarehouseUpdated("purchase_orders");
+  emitWarehouseUpdated("stock_movements");
   return updated;
 }
 
 // -----------------------------------------------------------------------------
-// Supplier Payments (Payables)
+// Supplier payments (server)
 // -----------------------------------------------------------------------------
 
-export function getSupplierPayments(): SupplierPayment[] {
-  return readSlice<SupplierPayment[]>("supplier_payments", []);
+export async function getSupplierPayments(): Promise<SupplierPayment[]> {
+  const data = await apiClient.get<SupplierPayment[]>("/warehouse/payments");
+  return Array.isArray(data) ? data : [];
 }
 
-export function recordSupplierPayment(input: {
+export async function recordSupplierPayment(input: {
   supplierId: string;
   purchaseOrderId?: string;
   amount: number;
@@ -533,52 +348,18 @@ export function recordSupplierPayment(input: {
   reference?: string;
   notes?: string;
   paidBy: string;
-}): SupplierPayment {
-  const payments = getSupplierPayments();
-  const orders = getPurchaseOrders();
-  let poNumber: string | undefined;
-
-  if (input.purchaseOrderId) {
-    const idx = orders.findIndex((o) => o.id === input.purchaseOrderId);
-    if (idx >= 0) {
-      const po = orders[idx];
-      poNumber = po.poNumber;
-      const newPaid = Math.min(po.totalAmount, po.paidAmount + input.amount);
-      const paymentStatus =
-        newPaid >= po.totalAmount
-          ? "PAID"
-          : newPaid > 0
-            ? "PARTIAL"
-            : "UNPAID";
-      orders[idx] = {
-        ...po,
-        paidAmount: newPaid,
-        paymentStatus,
-        updatedAt: new Date().toISOString(),
-      };
-      writeSlice("purchase_orders", orders);
-    }
-  }
-
-  const created: SupplierPayment = {
-    id: createId("pay"),
-    supplierId: input.supplierId,
-    purchaseOrderId: input.purchaseOrderId,
-    poNumber,
-    amount: input.amount,
-    method: input.method,
-    reference: input.reference,
-    notes: input.notes,
-    paidBy: input.paidBy,
-    paidAt: new Date().toISOString(),
-  };
-
-  writeSlice("supplier_payments", [created, ...payments]);
+}): Promise<SupplierPayment> {
+  const created = await apiClient.post<SupplierPayment>(
+    "/warehouse/payments",
+    input,
+  );
+  emitWarehouseUpdated("supplier_payments");
+  emitWarehouseUpdated("purchase_orders");
   return created;
 }
 
 // -----------------------------------------------------------------------------
-// Stock Counts (Periodic & Surprise Inventory Audits)
+// Stock counts (local sessions; finalize writes stock + server movement)
 // -----------------------------------------------------------------------------
 
 export function getStockCounts(): StockCount[] {
@@ -674,25 +455,14 @@ export async function finalizeStockCountSession(input: {
 
   for (const item of session.items) {
     if (item.variance === 0) continue;
-    await apiClient.patch(`/products/${encodeURIComponent(item.productId)}`, {
-      stock: Math.max(0, item.countedStock),
-    });
-
-    appendStockMovement({
+    await apiClient.post("/warehouse/movements", {
       productId: item.productId,
-      productName: item.productName,
-      barcode: item.barcode,
       type: "ADJUST_COUNT",
       qtyDelta: item.variance,
-      previousStock: item.systemStock,
-      newStock: Math.max(0, item.countedStock),
-      unitCost: item.unitCost,
-      referenceType: "COUNT",
-      referenceId: session.id,
-      referenceLabel: session.countNumber,
+      performedBy: input.actorName,
       location: item.storageLocation,
       notes: item.reason || `تسوية جرد (${session.countNumber})`,
-      performedBy: input.actorName,
+      applyToStock: true,
     });
   }
 
@@ -703,5 +473,6 @@ export async function finalizeStockCountSession(input: {
   };
   list[idx] = completed;
   writeSlice("stock_counts", list);
+  emitWarehouseUpdated("stock_movements");
   return completed;
 }

@@ -1072,18 +1072,25 @@ export function ProductsPage() {
   const [suppliers, setSuppliers] = React.useState<Supplier[]>([]);
   const [selectedCategory, setSelectedCategory] = React.useState<string>("all");
 
-  const loadWarehouseMeta = React.useCallback(() => {
+  const loadWarehouseMeta = React.useCallback(async () => {
     setMetaMap(getProductMetaMap());
-    setSuppliers(getSuppliers());
+    try {
+      setSuppliers(await getSuppliers());
+    } catch {
+      setSuppliers([]);
+    }
   }, []);
 
   // Fetch products on mount
   React.useEffect(() => {
     fetchProducts();
-    loadWarehouseMeta();
-    window.addEventListener(WAREHOUSE_UPDATED_EVENT, loadWarehouseMeta);
+    void loadWarehouseMeta();
+    const onWh = () => {
+      void loadWarehouseMeta();
+    };
+    window.addEventListener(WAREHOUSE_UPDATED_EVENT, onWh);
     return () => {
-      window.removeEventListener(WAREHOUSE_UPDATED_EVENT, loadWarehouseMeta);
+      window.removeEventListener(WAREHOUSE_UPDATED_EVENT, onWh);
     };
   }, [loadWarehouseMeta]);
 
