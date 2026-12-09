@@ -32,6 +32,11 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
+import {
+  IraqiPlateInput,
+  IraqiPlateText,
+} from "@/components/cars/iraqi-plate-input";
+import { isIraqCountry } from "@/lib/iraqi-plates";
 import type {
   Invoice,
   InvoiceFormProduct,
@@ -149,6 +154,8 @@ function StepIndicator({
 
 function InvoiceForm({ onSubmit, onCancel, isLoading, invoice }: InvoiceFormProps) {
   const { t } = useTranslation();
+  const { tenant } = useAuth();
+  const iraqPlates = isIraqCountry(tenant?.countryCode);
   const isEditing = !!invoice;
   const [step, setStep] = React.useState<Step>(1);
 
@@ -609,17 +616,17 @@ function InvoiceForm({ onSubmit, onCancel, isLoading, invoice }: InvoiceFormProp
         </Label>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 sm:col-span-2">
             <Label className="text-xs text-muted-foreground">{t.invoices.carNumber}</Label>
             <div className="relative">
-              <Input
+              <IraqiPlateInput
                 value={carNumber}
-                onChange={(e) => setCarNumber(e.target.value)}
+                enabled={iraqPlates}
                 placeholder="أ ب ج 1234"
-                className="pl-8"
+                onChange={setCarNumber}
               />
               {isSearchingCar && (
-                <Loader2 className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />
+                <Loader2 className="absolute left-2.5 top-2 size-4 animate-spin text-muted-foreground" />
               )}
             </div>
             {matchedCar && !isSearchingCar && (
@@ -629,7 +636,8 @@ function InvoiceForm({ onSubmit, onCancel, isLoading, invoice }: InvoiceFormProp
                 onClick={applyMatchedCar}
               >
                 <CheckCircle className="size-3" />
-                {matchedCar.name} — {matchedCar.number} — {matchedCar.model}
+                {matchedCar.name} — <IraqiPlateText value={matchedCar.number} /> —{" "}
+                {matchedCar.model}
               </button>
             )}
           </div>
@@ -837,7 +845,9 @@ function InvoiceForm({ onSubmit, onCancel, isLoading, invoice }: InvoiceFormProp
         <div className="flex items-center gap-2 text-sm">
           <Car className="size-4 text-muted-foreground" />
           <span className="font-medium">{carName}</span>
-          <span className="text-muted-foreground">{carNumber} • {carModel}</span>
+          <span className="text-muted-foreground">
+            <IraqiPlateText value={carNumber} /> • {carModel}
+          </span>
         </div>
       </div>
 

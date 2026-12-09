@@ -51,6 +51,11 @@ import { Separator } from "@/components/ui/separator";
 import { ResponsiveModal, ConfirmDialog } from "@/components/responsive-modal";
 import { VehicleTimeline } from "@/components/dashboard/vehicle-timeline";
 import { VehicleMaintenanceCard } from "@/components/dashboard/vehicle-maintenance-card";
+import {
+  IraqiPlateInput,
+  IraqiPlateText,
+} from "@/components/cars/iraqi-plate-input";
+import { isIraqCountry } from "@/lib/iraqi-plates";
 
 // =============================================================================
 // Customer Form Component
@@ -70,6 +75,8 @@ function CustomerForm({
   isLoading,
 }: CustomerFormProps) {
   const { t } = useTranslation();
+  const { tenant } = useAuth();
+  const iraqPlates = isIraqCountry(tenant?.countryCode);
   const [name, setName] = React.useState(customer?.name || "");
   const [phone, setPhone] = React.useState(customer?.phone || "");
   const [cars, setCars] = React.useState<
@@ -182,14 +189,15 @@ function CustomerForm({
                       placeholder="كامري، أكورد..."
                     />
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 sm:col-span-2">
                     <Label>{t.customers.car.plateNumber}</Label>
-                    <Input
+                    <IraqiPlateInput
                       value={car.number}
-                      onChange={(e) =>
-                        handleCarChange(index, "number", e.target.value)
-                      }
+                      enabled={iraqPlates}
                       placeholder="أ ب ج 1234"
+                      onChange={(next) =>
+                        handleCarChange(index, "number", next)
+                      }
                     />
                   </div>
                   <div className="space-y-2">
@@ -249,7 +257,9 @@ function CarCardWithHistory({ car }: { car: CarType }) {
           </div>
           <div className="flex-1 space-y-1">
             <p className="font-medium">{car.name}</p>
-            <p className="text-sm text-muted-foreground">{car.number}</p>
+            <p className="text-sm text-muted-foreground">
+              <IraqiPlateText value={car.number} />
+            </p>
             <div className="flex gap-2 text-xs text-muted-foreground">
               <span>{car.model}</span>
               <span>•</span>

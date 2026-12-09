@@ -27,6 +27,10 @@ import {
   updateInvoiceStatus,
   type IntakeLookupResponse,
 } from "@/lib/reception-api";
+import {
+  fetchVehicleMaintenance,
+  updateMaintenanceRules,
+} from "@/lib/maintenance-api";
 import type {
   Car as CarType,
   Customer,
@@ -45,6 +49,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/lib/auth";
+import {
+  IraqiPlateInput,
+  IraqiPlateText,
+} from "@/components/cars/iraqi-plate-input";
+import { isIraqCountry } from "@/lib/iraqi-plates";
 
 function invoiceToCart(invoice: Invoice): {
   services: InvoiceFormService[];
@@ -76,6 +86,8 @@ function invoiceToCart(invoice: Invoice): {
 
 export function ReceptionPage() {
   const { t } = useTranslation();
+  const { tenant } = useAuth();
+  const iraqPlates = isIraqCountry(tenant?.countryCode);
 
   const [catalogTab, setCatalogTab] = React.useState<"services" | "products">(
     "services",
@@ -94,6 +106,10 @@ export function ReceptionPage() {
   const [carName, setCarName] = React.useState("");
   const [carModel, setCarModel] = React.useState("");
   const [carColor, setCarColor] = React.useState("");
+  const [mileage, setMileage] = React.useState("");
+  const [previousMileage, setPreviousMileage] = React.useState<number | null>(
+    null,
+  );
   const [matchedCar, setMatchedCar] = React.useState<CarType | null>(null);
   const [customerCars, setCustomerCars] = React.useState<CarType[]>([]);
 
@@ -252,9 +268,50 @@ export function ReceptionPage() {
     return () => clearTimeout(timeout);
   }, [custPhone, carNumber, performIntakeLookup]);
 
+  const parseMileageInput = (): number | undefined => {
+    const raw = mileage.trim();
+    if (!raw) return undefined;
+    const value = Number(raw.replace(/,/g, ""));
+    if (!Number.isFinite(value) || value < 0 || !Number.isInteger(value)) {
+      return undefined;
+    }
+    return value;
+  };
+
+  React.useEffect(() => {
+    if (!matchedCar?.id) {
+      setPreviousMileage(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const record = await fetchVehicleMaintenance(matchedCar.id);
+        if (cancelled) return;
+        const last =
+          record.currentMileage ?? record.lastServiceMileage ?? null;
+        setPreviousMileage(last);
+        setMileage((current) =>
+          current.trim() ? current : last != null ? String(last) : "",
+        );
+      } catch {
+        if (!cancelled) setPreviousMileage(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [matchedCar?.id]);
+
   const handleSelectCar = (car: CarType) => {
     applyCarFields(car);
     void performIntakeLookup(custPhone.trim(), car.number, { silent: true });
+  };
+
+  const saveMileageForCar = async (carId: string) => {
+    const km = parseMileageInput();
+    if (km === undefined) return;
+    await updateMaintenanceRules(carId, { currentMileage: km });
   };
 
   const handleLookup = async () => {
@@ -332,6 +389,16 @@ export function ReceptionPage() {
       return null;
     }
 
+    const km = parseMileageInput();
+    if (mileage.trim() && km === undefined) {
+      toast.error(t.reception.mileageRequired);
+      return null;
+    }
+    if (km === undefined) {
+      toast.error(t.reception.mileageRequired);
+      return null;
+    }
+
     const resolved = await resolveCustomerAndCar(
       { phone: custPhone, name: custName, matchedCustomer },
       {
@@ -345,6 +412,8 @@ export function ReceptionPage() {
       },
     );
     if (!resolved) return null;
+
+    await saveMileageForCar(resolved.carId);
 
     const payload = {
       customerId: resolved.customerId,
@@ -401,7 +470,8 @@ export function ReceptionPage() {
     try {
       const inv = await ensureInvoice();
       if (!inv) return;
-      await updateInvoiceStatus(inv.id, "COMPLETED");
+      const km = parseMileageInput();
+      await updateInvoiceStatus(inv.id, "COMPLETED", km);
       toast.success(t.reception.completed);
       resetForm();
     } catch (error) {
@@ -421,6 +491,8 @@ export function ReceptionPage() {
     setCarName("");
     setCarModel("");
     setCarColor("");
+    setMileage("");
+    setPreviousMileage(null);
     setMatchedCar(null);
     setCustomerCars([]);
     setPastInvoices([]);
@@ -505,8 +577,8 @@ export function ReceptionPage() {
                     >
                       <Car className="me-2 size-4 shrink-0" />
                       <span className="flex flex-col items-start gap-0.5">
-                        <span dir="ltr" className="font-medium">
-                          {car.number}
+                        <span className="font-medium">
+                          <IraqiPlateText value={car.number} />
                         </span>
                         <span className="text-xs opacity-80">
                           {[car.name, car.model, car.color].filter(Boolean).join(" · ")}
@@ -520,10 +592,10 @@ export function ReceptionPage() {
             <Separator />
             <div className="space-y-1.5">
               <Label>{t.invoices.carNumber}</Label>
-              <Input
+              <IraqiPlateInput
                 value={carNumber}
-                onChange={(e) => setCarNumber(e.target.value)}
-                dir="ltr"
+                enabled={iraqPlates}
+                onChange={setCarNumber}
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -539,6 +611,28 @@ export function ReceptionPage() {
             <div className="space-y-1.5">
               <Label>{t.invoices.carColor}</Label>
               <Input value={carColor} onChange={(e) => setCarColor(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="reception-mileage">{t.reception.mileageLabel}</Label>
+              <Input
+                id="reception-mileage"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                dir="ltr"
+                value={mileage}
+                onChange={(e) => setMileage(e.target.value)}
+                placeholder="85000"
+              />
+              <p className="text-xs text-muted-foreground">
+                {previousMileage != null
+                  ? t.reception.mileagePrevious.replace(
+                      "{km}",
+                      previousMileage.toLocaleString("ar-IQ"),
+                    )
+                  : t.reception.mileageHint}
+              </p>
             </div>
             <Button
               className="w-full"

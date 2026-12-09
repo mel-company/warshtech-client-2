@@ -204,6 +204,17 @@ export const ar = {
     },
   },
 
+  plate: {
+    styleNew: "لوحة جديدة",
+    styleOld: "لوحة قديمة",
+    governorate: "المحافظة",
+    selectGovernorate: "اختر المحافظة",
+    letter: "الحرف",
+    serial: "الرقم",
+    invalid: "صيغة لوحة عراقية غير صحيحة",
+    legacyHint: "الرقم الحالي غير منسّق — أدخله من جديد",
+  },
+
   companies: {
     title: "الشركات",
     subtitle: "شركات B2B — للفواتير والمحاسبة (إدارة منفصلة عن زبائن الورشة)",
@@ -607,6 +618,10 @@ export const ar = {
     registered: "تم تسجيل السيارة للخدمة",
     sentToGarage: "تم إرسال السيارة للكراج",
     completed: "تم إنهاء الخدمة",
+    mileageLabel: "قراءة العداد (كم)",
+    mileageHint: "يسجّلها موظف الاستقبال عند دخول السيارة",
+    mileagePrevious: "آخر قراءة مسجّلة: {km} كم",
+    mileageRequired: "أدخل قراءة العداد بالكيلومترات",
   },
 
   activeService: {

@@ -186,6 +186,17 @@ export const en = {
     },
   },
 
+  plate: {
+    styleNew: "New plate",
+    styleOld: "Legacy plate",
+    governorate: "Governorate",
+    selectGovernorate: "Select governorate",
+    letter: "Letter",
+    serial: "Number",
+    invalid: "Invalid Iraqi plate format",
+    legacyHint: "Current value is unformatted — re-enter it",
+  },
+
   companies: {
     title: "Companies",
     subtitle: "B2B companies — invoicing & accounting (separate from workshop customers)",
@@ -567,6 +578,10 @@ export const en = {
     registered: "Registered for service",
     sentToGarage: "Sent to garage",
     completed: "Service completed",
+    mileageLabel: "Odometer reading (km)",
+    mileageHint: "Entered by reception when the car arrives",
+    mileagePrevious: "Last recorded: {km} km",
+    mileageRequired: "Enter the odometer reading in kilometers",
   },
 
   activeService: {

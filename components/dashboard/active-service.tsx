@@ -27,6 +27,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { fetchActiveInvoices, updateInvoiceStatus } from "@/lib/reception-api";
 import type { Invoice } from "@/types";
+import { IraqiPlateText } from "@/components/cars/iraqi-plate-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -226,7 +227,7 @@ export function ActiveServicePage() {
                   <div className="min-w-0 text-sm">
                     <p className="font-medium">{invoice.car.name}</p>
                     <p className="text-muted-foreground">
-                      {invoice.car.number}
+                      <IraqiPlateText value={invoice.car.number} />
                       {invoice.car.model ? ` · ${invoice.car.model}` : ""}
                       {invoice.car.color ? ` · ${invoice.car.color}` : ""}
                     </p>

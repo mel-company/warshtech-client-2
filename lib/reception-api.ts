@@ -23,6 +23,11 @@
 import apiClient from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
 import { findCustomerByPhone, fetchCustomerWithCars } from "@/lib/customer-lookup";
+import {
+  canonicalizePlateQuery,
+  normalizeIraqiPlate,
+  platesMatch,
+} from "@/lib/iraqi-plates";
 import type { Car, Customer, Invoice } from "@/types";
 
 export interface IntakeLookupResponse {
@@ -74,9 +79,10 @@ export async function intakeLookupFallback(
       `/cars?search=${encodeURIComponent(plate.trim())}&take=10`,
     );
     const found = extractListData(carsRes);
-    const plateNorm = plate.trim().toLowerCase();
+    const plateNorm =
+      normalizeIraqiPlate(plate) || canonicalizePlateQuery(plate);
     matchedCar =
-      found.find((c) => c.number.toLowerCase() === plateNorm) ?? found[0] ?? null;
+      found.find((c) => platesMatch(c.number, plateNorm)) ?? found[0] ?? null;
     if (matchedCar && !customer) {
       customer = await fetchCustomerWithCars(matchedCar.customerId);
     }

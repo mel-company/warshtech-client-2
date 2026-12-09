@@ -20,6 +20,8 @@ import { triggerMaintenanceScan } from "@/lib/notifications-api";
 import { REALTIME_EVENTS, useRealtimeEvent } from "@/lib/realtime";
 import type { MaintenanceFilter, MaintenanceUrgency, VehicleMaintenance } from "@/types";
 import { maintenanceWhatsappMessage, whatsappHref } from "@/lib/whatsapp";
+import { IraqiPlateText } from "@/components/cars/iraqi-plate-input";
+import { formatIraqiPlateDisplay } from "@/lib/iraqi-plates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +63,14 @@ function MaintenanceRow({ item, locale, t }: {
         customer.phone,
         maintenanceWhatsappMessage({
           customerName: customer.name,
-          carLabel: `${item.car?.name ?? ""} ${item.car?.number ?? ""}`.trim(),
+          carLabel: `${item.car?.name ?? ""} ${
+            item.car?.number
+              ? formatIraqiPlateDisplay(
+                  item.car.number,
+                  locale === "ar" ? "ar" : "en",
+                )
+              : ""
+          }`.trim(),
           when,
         }),
       )
@@ -73,7 +82,12 @@ function MaintenanceRow({ item, locale, t }: {
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-medium">
-              {item.car?.name ?? "—"} · {item.car?.number ?? "—"}
+              {item.car?.name ?? "—"} ·{" "}
+              {item.car?.number ? (
+                <IraqiPlateText value={item.car.number} />
+              ) : (
+                "—"
+              )}
             </p>
             <Badge variant={badge.variant} className={badge.className}>
               {t.maintenance.urgency[item.urgency]}
