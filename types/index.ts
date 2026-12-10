@@ -59,6 +59,17 @@ export type ProductUnit =
   | 'box'
   | 'set'
 
+export interface ProductShelfInfo {
+  id: string
+  name: string
+  code?: string
+  locationId?: string
+  locationName?: string
+  sectorId?: string
+  sectorName?: string
+  path?: string
+}
+
 export interface Product {
   id: string
   name: string
@@ -74,6 +85,9 @@ export interface Product {
   barcode?: string
   description?: string
   categoryId?: string
+  shelfId?: string | null
+  storagePath?: string | null
+  shelf?: ProductShelfInfo | null
   createdAt: Date
   updatedAt: Date
 }
@@ -242,6 +256,52 @@ export interface ProductFormData {
   barcode?: string
   description?: string
   categoryId?: string
+  shelfId?: string | null
+}
+
+export interface WarehouseShelf {
+  id: string
+  locationId: string
+  name: string
+  code?: string
+  capacity?: number
+  notes?: string
+  sortOrder: number
+  isActive: boolean
+  productsCount?: number
+  sectorId?: string
+  sectorName?: string
+  locationName?: string
+  path?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WarehouseLocation {
+  id: string
+  sectorId: string
+  name: string
+  code?: string
+  notes?: string
+  sortOrder: number
+  isActive: boolean
+  shelvesCount?: number
+  shelves: WarehouseShelf[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WarehouseSector {
+  id: string
+  name: string
+  code?: string
+  notes?: string
+  sortOrder: number
+  isActive: boolean
+  locationsCount?: number
+  locations: WarehouseLocation[]
+  createdAt: string
+  updatedAt: string
 }
 
 export interface ServiceFormData {

@@ -28,10 +28,12 @@ import type {
   Product,
   ProductUnit,
   ProductFormData,
+  WarehouseShelf,
 } from "@/types";
 import apiClient, { uploadFile } from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
 import { printProductQrLabel } from "@/lib/print-product-qr";
+import { getWarehouseShelves } from "@/lib/warehouse-api";
 import { X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +42,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -47,13 +56,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 import {
   DropdownMenu,
@@ -174,8 +176,16 @@ function ProductForm({
     minStock: Number(product?.minStock) || 0,
     barcode: product?.barcode || "",
     description: product?.description || "",
+    shelfId: product?.shelfId || null,
   });
   const [isUploading, setIsUploading] = React.useState(false);
+  const [shelves, setShelves] = React.useState<WarehouseShelf[]>([]);
+
+  React.useEffect(() => {
+    void getWarehouseShelves()
+      .then(setShelves)
+      .catch(() => setShelves([]));
+  }, []);
 
   const profitMargin = marginFromPrices(
     formData.costPrice,
@@ -264,7 +274,7 @@ function ProductForm({
 
   const handleChange = (
     field: keyof ProductFormData,
-    value: string | number | boolean | ProductUnit | string[],
+    value: string | number | boolean | ProductUnit | string[] | null,
   ) => {
     setFormData((prev: any) => ({ ...prev, [field]: value }));
   };
@@ -712,6 +722,33 @@ function ProductForm({
         </div>
       </div>
 
+      <div className="space-y-2">
+        <Label>موقع التخزين (قطاع / مكان / رف)</Label>
+        <Select
+          value={formData.shelfId || "none"}
+          onValueChange={(v) =>
+            handleChange("shelfId", v === "none" ? null : v)
+          }
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="اختر الرف" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">بدون موقع</SelectItem>
+            {shelves.map((shelf) => (
+              <SelectItem key={shelf.id} value={shelf.id}>
+                {shelf.path || shelf.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {shelves.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            أنشئ قطاعات وأماكن ورفوف من صفحة المخزن أولاً
+          </p>
+        ) : null}
+      </div>
+
       {/* Actions */}
       <div className="flex gap-2 pt-4">
         <Button type="submit" className="flex-1" disabled={isLoading}>
@@ -820,6 +857,12 @@ function ProductCard({
                 {product.barcode}
               </p>
             )}
+            {product.storagePath ? (
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                <Warehouse className="size-3 shrink-0" />
+                <span className="truncate">{product.storagePath}</span>
+              </p>
+            ) : null}
           </div>
         </div>
 

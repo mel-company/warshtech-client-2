@@ -53,6 +53,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ResponsiveModal } from "@/components/responsive-modal";
+import { WarehouseStoragePanel } from "@/components/dashboard/warehouse-storage";
 
 type LowStockRow = Product & { need: number };
 
@@ -62,7 +63,7 @@ export function WarehousePage() {
   const canWrite = hasPermission("products", "write");
   const sym = t.currency.symbol;
 
-  const [tab, setTab] = React.useState("low");
+  const [tab, setTab] = React.useState("storage");
   const [isLoading, setIsLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
   const [products, setProducts] = React.useState<Product[]>([]);
@@ -288,7 +289,7 @@ export function WarehousePage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">أصناف تحت الحد الأدنى</p>
@@ -303,11 +304,20 @@ export function WarehousePage() {
             <p className="mt-1 text-2xl font-bold">{products.length}</p>
           </CardContent>
         </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">بمكان تخزين</p>
+            <p className="mt-1 text-2xl font-bold">
+              {products.filter((p) => p.shelfId).length}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <TabsList>
+            <TabsTrigger value="storage">أماكن التخزين</TabsTrigger>
             <TabsTrigger value="low">نقص المخزون</TabsTrigger>
             <TabsTrigger value="movements">الحركات</TabsTrigger>
           </TabsList>
@@ -321,6 +331,10 @@ export function WarehousePage() {
             />
           </div>
         </div>
+
+        <TabsContent value="storage" className="space-y-3">
+          <WarehouseStoragePanel canWrite={canWrite} />
+        </TabsContent>
 
         <TabsContent value="low" className="space-y-3">
           {isLoading ? (
@@ -343,6 +357,7 @@ export function WarehousePage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>الصنف</TableHead>
+                      <TableHead>الموقع</TableHead>
                       <TableHead>المخزون</TableHead>
                       <TableHead>الحد الأدنى</TableHead>
                       <TableHead></TableHead>
@@ -353,6 +368,9 @@ export function WarehousePage() {
                       <TableRow key={p.id}>
                         <TableCell>
                           <div className="font-medium">{p.name}</div>
+                        </TableCell>
+                        <TableCell className="max-w-[180px] truncate text-xs text-muted-foreground">
+                          {p.storagePath || "—"}
                         </TableCell>
                         <TableCell>
                           <Badge

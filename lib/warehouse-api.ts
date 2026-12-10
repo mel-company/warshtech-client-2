@@ -15,6 +15,9 @@ import type {
   SupplierFormData,
   SupplierPayment,
   SupplierProductPrice,
+  WarehouseLocation,
+  WarehouseSector,
+  WarehouseShelf,
 } from "@/types";
 
 export const WAREHOUSE_UPDATED_EVENT = "warshtech_warehouse_updated";
@@ -441,6 +444,126 @@ export function updateStockCountSessionItems(
   list[idx] = updated;
   writeSlice("stock_counts", list);
   return updated;
+}
+
+// -----------------------------------------------------------------------------
+// Storage hierarchy API (Sector → Location → Shelf)
+// -----------------------------------------------------------------------------
+
+export async function getStorageTree(): Promise<WarehouseSector[]> {
+  return apiClient.get<WarehouseSector[]>("/warehouse/storage");
+}
+
+export async function getWarehouseShelves(): Promise<WarehouseShelf[]> {
+  return apiClient.get<WarehouseShelf[]>("/warehouse/shelves");
+}
+
+export async function createWarehouseSector(input: {
+  name: string;
+  code?: string;
+  notes?: string;
+}): Promise<WarehouseSector> {
+  const row = await apiClient.post<WarehouseSector>("/warehouse/sectors", input);
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
+export async function updateWarehouseSector(
+  id: string,
+  input: Partial<{
+    name: string;
+    code: string;
+    notes: string;
+    isActive: boolean;
+    sortOrder: number;
+  }>,
+): Promise<WarehouseSector> {
+  const row = await apiClient.patch<WarehouseSector>(
+    `/warehouse/sectors/${id}`,
+    input,
+  );
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
+export async function deleteWarehouseSector(id: string): Promise<void> {
+  await apiClient.delete(`/warehouse/sectors/${id}`);
+  emitWarehouseUpdated("storage");
+}
+
+export async function createWarehouseLocation(input: {
+  sectorId: string;
+  name: string;
+  code?: string;
+  notes?: string;
+}): Promise<WarehouseLocation> {
+  const row = await apiClient.post<WarehouseLocation>(
+    "/warehouse/locations",
+    input,
+  );
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
+export async function updateWarehouseLocation(
+  id: string,
+  input: Partial<{
+    sectorId: string;
+    name: string;
+    code: string;
+    notes: string;
+    isActive: boolean;
+    sortOrder: number;
+  }>,
+): Promise<WarehouseLocation> {
+  const row = await apiClient.patch<WarehouseLocation>(
+    `/warehouse/locations/${id}`,
+    input,
+  );
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
+export async function deleteWarehouseLocation(id: string): Promise<void> {
+  await apiClient.delete(`/warehouse/locations/${id}`);
+  emitWarehouseUpdated("storage");
+}
+
+export async function createWarehouseShelf(input: {
+  locationId: string;
+  name: string;
+  code?: string;
+  capacity?: number;
+  notes?: string;
+}): Promise<WarehouseShelf> {
+  const row = await apiClient.post<WarehouseShelf>("/warehouse/shelves", input);
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
+export async function updateWarehouseShelf(
+  id: string,
+  input: Partial<{
+    locationId: string;
+    name: string;
+    code: string;
+    capacity: number;
+    notes: string;
+    isActive: boolean;
+    sortOrder: number;
+  }>,
+): Promise<WarehouseShelf> {
+  const row = await apiClient.patch<WarehouseShelf>(
+    `/warehouse/shelves/${id}`,
+    input,
+  );
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
+export async function deleteWarehouseShelf(id: string): Promise<void> {
+  await apiClient.delete(`/warehouse/shelves/${id}`);
+  emitWarehouseUpdated("storage");
 }
 
 export async function finalizeStockCountSession(input: {
