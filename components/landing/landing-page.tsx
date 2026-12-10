@@ -6,508 +6,126 @@ import {
   Users,
   FileText,
   Package,
-  Wrench,
-  UserCog,
-  ShieldCheck,
   MessageCircle,
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
   Car,
-  Sparkles,
-  Star,
-  Quote,
-  ChevronDown,
-  Zap,
-  TrendingUp,
-  Settings,
-  Smartphone,
-  Lock,
-  Headphones,
-  Globe,
+  Wrench,
   Receipt,
-  Calendar,
-  CreditCard,
-  Download,
-  BarChart3,
-  Clock,
   Bell,
-  Shield,
-  ChevronRight,
-  StarIcon,
+  CheckCircle2,
+  Globe,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-
-// =============================================================================
-// Simple Animation Hook
-// =============================================================================
-
-function useInView(ref: React.RefObject<HTMLElement | null>, options = { threshold: 0.1 }) {
-  const [isInView, setIsInView] = React.useState(false);
-
-  React.useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setIsInView(true);
-        observer.unobserve(element);
-      }
-    }, options);
-
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref, options]);
-
-  return isInView;
-}
-
-function AnimatedSection({ children, className, delay = 0 }: {
-  children: React.ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref);
-
-  return (
-    <div
-      ref={ref}
-      className={cn(
-        "transition-all duration-700",
-        isInView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8",
-        className
-      )}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
-}
-
-// =============================================================================
-// Navigation
-// =============================================================================
-
-function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-    >
-      {children}
-    </Link>
-  );
-}
 
 function LanguageSwitcher() {
   const { locale, setLocale } = useTranslation();
 
   return (
-    <div className="flex items-center gap-1 rounded-full bg-muted p-1">
+    <div className="flex items-center gap-0.5 rounded-md border border-zinc-800/10 bg-white/70 p-0.5 backdrop-blur">
       <button
+        type="button"
         onClick={() => setLocale("ar")}
         className={cn(
-          "rounded-full px-3 py-1 text-xs font-medium transition-all",
+          "rounded px-2.5 py-1 text-xs font-medium transition-colors",
           locale === "ar"
-            ? "bg-background text-foreground shadow-sm"
-            : "text-muted-foreground hover:text-foreground"
+            ? "bg-zinc-900 text-white"
+            : "text-zinc-600 hover:text-zinc-900",
         )}
       >
-        العربية
+        ع
       </button>
       <button
+        type="button"
         onClick={() => setLocale("en")}
         className={cn(
-          "rounded-full px-3 py-1 text-xs font-medium transition-all",
+          "rounded px-2.5 py-1 text-xs font-medium transition-colors",
           locale === "en"
-            ? "bg-background text-foreground shadow-sm"
-            : "text-muted-foreground hover:text-foreground"
+            ? "bg-zinc-900 text-white"
+            : "text-zinc-600 hover:text-zinc-900",
         )}
       >
-        English
+        EN
       </button>
     </div>
   );
 }
 
-// =============================================================================
-// Hero Dashboard Mockup
-// =============================================================================
-
-function HeroDashboard() {
-  const [animated, setAnimated] = React.useState(false);
-
-  React.useEffect(() => {
-    const timer = setTimeout(() => setAnimated(true), 300);
-    return () => clearTimeout(timer);
-  }, []);
-
+function HeroPanel({ isRTL }: { isRTL: boolean }) {
   return (
-    <div className="relative mx-auto max-w-5xl animate-in slide-in-from-bottom-8 duration-700 fill-mode-forwards">
-      <div className="relative overflow-hidden rounded-2xl border bg-card shadow-2xl">
-        {/* Browser chrome */}
-        <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-3">
-          <div className="flex gap-1.5">
-            <div className="size-3 rounded-full bg-red-500" />
-            <div className="size-3 rounded-full bg-yellow-500" />
-            <div className="size-3 rounded-full bg-green-500" />
+    <div className="relative h-full min-h-[280px] w-full overflow-hidden border-t border-zinc-800/10 bg-zinc-950 text-zinc-100 md:min-h-0 md:border-t-0 md:border-s">
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 20% 20%, rgba(185,229,0,0.25), transparent 45%), linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.04) 40%), repeating-linear-gradient(-12deg, transparent, transparent 11px, rgba(255,255,255,0.03) 11px, rgba(255,255,255,0.03) 12px)",
+        }}
+      />
+      <div className="relative flex h-full flex-col justify-between p-6 sm:p-8 lg:p-10">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[11px] font-medium tracking-[0.18em] text-primary uppercase">
+            {isRTL ? "لوحة الاستقبال" : "Reception desk"}
+          </p>
+          <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-medium text-primary">
+            {isRTL ? "مباشر" : "Live"}
+          </span>
+        </div>
+
+        <div className="mt-8 space-y-4">
+          <div className="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-zinc-400">
+                  {isRTL ? "الزبون الحالي" : "Current customer"}
+                </p>
+                <p className="mt-1 font-display text-lg font-semibold">
+                  {isRTL ? "محمد حسين" : "Mohammed H."}
+                </p>
+                <p className="mt-1 text-sm text-zinc-400" dir="ltr">
+                  11-A-45231 · Camry 2020
+                </p>
+              </div>
+              <Car className="size-5 text-primary" />
+            </div>
           </div>
-          <div className="mx-auto flex-1 max-w-md">
-            <div className="rounded-md bg-background px-3 py-1 text-xs text-muted-foreground text-center">
-              app.x-erp.com/dashboard
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+              <p className="text-[11px] text-zinc-400">
+                {isRTL ? "الخدمة" : "Service"}
+              </p>
+              <p className="mt-1 text-sm font-medium">
+                {isRTL ? "تغيير زيت" : "Oil change"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+              <p className="text-[11px] text-zinc-400">
+                {isRTL ? "الفاتورة" : "Invoice"}
+              </p>
+              <p className="mt-1 text-sm font-medium text-primary">85,000 د.ع</p>
             </div>
           </div>
         </div>
 
-        {/* Dashboard content */}
-        <div className="p-6">
-          {/* Stats row */}
-          <div className="grid grid-cols-4 gap-4 mb-6">
-            {[
-              { label: "العملاء", value: "1,240", icon: Users },
-              { label: "الفواتير", value: "856", icon: Receipt },
-              { label: "الإيرادات", value: "45K", icon: CreditCard },
-              { label: "الخدمات", value: "324", icon: Wrench },
-            ].map((stat, i) => (
-              <div key={i} className="rounded-xl bg-muted/50 p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <stat.icon className="size-4 text-primary" />
-                  <span className="text-xs text-muted-foreground">{stat.label}</span>
-                </div>
-                <p className="text-xl font-bold">{stat.value}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Chart placeholder */}
-          <div className="rounded-xl bg-muted/30 p-6 h-48 flex items-end justify-between gap-2">
-            {[40, 65, 45, 80, 55, 90, 70, 85, 60, 75, 50, 95].map((h, i) => (
-              <div
-                key={i}
-                className={cn(
-                  "flex-1 rounded-t-sm bg-primary/20 first:rounded-tl-xl last:rounded-tr-xl transition-all duration-700 ease-out",
-                  animated ? "" : "h-0"
-                )}
-                style={{
-                  height: animated ? `${h}%` : "0%",
-                  transitionDelay: `${800 + i * 50}ms`,
-                  backgroundColor: i === 11 ? "hsl(var(--primary))" : undefined,
-                }}
-              />
-            ))}
-          </div>
-
-          {/* Recent activity */}
-          <div className="mt-6 space-y-3">
-            {[1, 2, 3].map((_, i) => (
-              <div key={i} className="flex items-center gap-4 rounded-lg bg-muted/30 p-3">
-                <div className="size-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Car className="size-5 text-primary" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-medium">صيانة دورية - تويوتا كامري</p>
-                  <p className="text-xs text-muted-foreground">منذ 2 ساعة</p>
-                </div>
-                <span className="text-sm font-semibold text-primary">+250 د.ع</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Floating elements with CSS animations */}
-      <div className="absolute -right-4 top-20 rounded-xl border bg-card p-4 shadow-xl animate-bounce">
-        <div className="flex items-center gap-3">
-          <div className="size-10 rounded-full bg-green-100 flex items-center justify-center">
-            <MessageCircle className="size-5 text-green-600" />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">إشعار واتساب</p>
-            <p className="text-sm font-medium">تم إرسال الفاتورة</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="absolute -left-4 bottom-20 rounded-xl border bg-card p-4 shadow-xl animate-pulse">
-        <div className="flex items-center gap-3">
-          <div className="size-10 rounded-full bg-yellow-100 flex items-center justify-center">
-            <Package className="size-5 text-yellow-600" />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">تنبيه المخزون</p>
-            <p className="text-sm font-medium">زيت محرك منخفض</p>
-          </div>
+        <div className="mt-8 flex items-center gap-2 text-xs text-zinc-400">
+          <Bell className="size-3.5 text-primary" />
+          {isRTL
+            ? "تم إرسال إشعار واتساب للزبون"
+            : "WhatsApp notice sent to customer"}
         </div>
       </div>
     </div>
   );
 }
-
-// =============================================================================
-// Step Card (How it works)
-// =============================================================================
-
-function StepCard({ number, title, description, icon: Icon }: {
-  number: string;
-  title: string;
-  description: string;
-  icon: React.ElementType;
-}) {
-  return (
-    <div className="relative group text-center">
-      {/* Connector line */}
-      <div className="hidden md:block absolute top-8 left-full w-full h-0.5 bg-linear-to-r from-primary/30 to-transparent" />
-
-      {/* Step number with glow */}
-      <div className="relative mb-6 mx-auto">
-        <div className="absolute inset-0 bg-primary/20 rounded-2xl blur-xl transition-all duration-300 group-hover:bg-primary/40 group-hover:scale-125" />
-        <div className="relative flex size-16 items-center justify-center rounded-2xl bg-linear-to-br from-primary to-primary/80 text-primary-foreground text-xl font-bold shadow-lg shadow-primary/30 transition-all duration-300 group-hover:shadow-primary/50 group-hover:-translate-y-1">
-          {number}
-        </div>
-      </div>
-
-      {/* Icon */}
-      <div className="mb-4 inline-flex items-center justify-center rounded-xl bg-linear-to-br from-primary/10 to-primary/5 p-3 transition-all duration-300 group-hover:from-primary group-hover:to-primary/80 group-hover:shadow-lg group-hover:shadow-primary/25 group-hover:-translate-y-1">
-        <Icon className="size-6 text-primary group-hover:text-primary-foreground transition-colors" />
-      </div>
-
-      {/* Content */}
-      <h3 className="mb-2 text-xl font-bold text-foreground">{title}</h3>
-      <p className="text-muted-foreground leading-relaxed text-sm max-w-xs mx-auto">{description}</p>
-    </div>
-  );
-}
-
-// =============================================================================
-// Bento Feature Card
-// =============================================================================
-
-function BentoCard({
-  title,
-  description,
-  icon: Icon,
-  className,
-  children,
-  colSpan = 1,
-  gradient = false,
-}: {
-  title: string;
-  description?: string;
-  icon?: React.ElementType;
-  className?: string;
-  children?: React.ReactNode;
-  colSpan?: 1 | 2;
-  gradient?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "group relative overflow-hidden rounded-2xl border bg-card p-6 transition-all duration-500 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1",
-        colSpan === 2 && "md:col-span-2",
-        gradient && "bg-linear-to-br from-primary/5 via-primary/2 to-transparent border-primary/20",
-        className
-      )}
-    >
-      {/* Subtle gradient overlay on hover */}
-      <div className="absolute inset-0 bg-linear-to-br from-primary/5 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-
-      <div className="relative z-10">
-        {Icon && (
-          <div className="mb-4 inline-flex items-center justify-center rounded-xl bg-linear-to-br from-primary/15 to-primary/5 p-3 transition-all duration-300 group-hover:from-primary group-hover:to-primary/80 group-hover:shadow-lg group-hover:shadow-primary/25">
-            <Icon className="size-6 text-primary group-hover:text-primary-foreground transition-colors" />
-          </div>
-        )}
-        <h3 className="mb-2 text-lg font-bold text-foreground">{title}</h3>
-        {description && <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>}
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// =============================================================================
-// Testimonial Card
-// =============================================================================
-
-function TestimonialCard({ quote, author, role, rating }: {
-  quote: string;
-  author: string;
-  role: string;
-  rating: number;
-}) {
-  return (
-    <div className="group relative overflow-hidden rounded-2xl border bg-card p-6 transition-all duration-500 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1">
-      {/* Quote background decoration */}
-      <div className="absolute -top-2 -right-2 size-24 bg-primary/5 rounded-full blur-2xl transition-all duration-500 group-hover:bg-primary/10" />
-
-      <div className="relative z-10">
-        {/* Quote icon with gradient */}
-        <div className="inline-flex mb-4 p-2 rounded-full bg-linear-to-br from-primary/10 to-primary/5">
-          <Quote className="size-6 text-primary" />
-        </div>
-
-        {/* Star rating with animation */}
-        <div className="mb-4 flex gap-1">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Star
-              key={i}
-              className={cn(
-                "size-4 transition-transform duration-300",
-                i < rating ? "fill-yellow-400 text-yellow-400 group-hover:scale-110" : "text-muted-foreground",
-              )}
-              style={{ transitionDelay: `${i * 50}ms` }}
-            />
-          ))}
-        </div>
-
-        {/* Quote text */}
-        <p className="mb-6 text-muted-foreground leading-relaxed">{quote}</p>
-
-        {/* Author info */}
-        <div className="flex items-center gap-3">
-          <div className="size-11 rounded-full bg-linear-to-br from-primary/20 to-primary/5 flex items-center justify-center font-bold text-primary border border-primary/10">
-            {author[0]}
-          </div>
-          <div>
-            <p className="font-semibold text-foreground">{author}</p>
-            <p className="text-sm text-muted-foreground">{role}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// =============================================================================
-// Pricing Card
-// =============================================================================
-
-function PricingCard({
-  name,
-  price,
-  period,
-  description,
-  features,
-  popular,
-  cta,
-  onContact,
-}: {
-  name: string;
-  price: string;
-  period: string;
-  description: string;
-  features: string[];
-  popular?: boolean;
-  cta: string;
-  onContact: () => void;
-}) {
-  return (
-    <div
-      className={cn(
-        "relative rounded-2xl border p-6 transition-all duration-500 hover:shadow-2xl",
-        popular
-          ? "border-primary bg-linear-to-b from-primary/10 to-primary/5 shadow-xl shadow-primary/20 scale-105 z-10"
-          : "bg-card hover:shadow-primary/5 hover:scale-[1.02]"
-      )}
-    >
-      {popular && (
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-linear-to-r from-primary to-primary/80 px-4 py-1 text-xs font-semibold text-primary-foreground shadow-lg shadow-primary/30">
-          الأكثر شعبية
-        </div>
-      )}
-
-      {/* Gradient glow for popular */}
-      {popular && (
-        <div className="absolute -inset-px rounded-2xl bg-linear-to-b from-primary/20 to-transparent opacity-50 blur-sm -z-10" />
-      )}
-
-      <div className="mb-4">
-        <h3 className="text-lg font-bold text-foreground">{name}</h3>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-
-      <div className="mb-6">
-        <span className={cn(
-          "text-4xl font-bold",
-          popular && "bg-linear-to-br from-primary to-primary/70 bg-clip-text text-transparent"
-        )}>
-          {price}
-        </span>
-        {period && <span className="text-muted-foreground">/{period}</span>}
-      </div>
-
-      <ul className="mb-6 space-y-3">
-        {features.map((feature, i) => (
-          <li key={i} className="flex items-center gap-3 text-sm">
-            <div className={cn(
-              "flex size-5 items-center justify-center rounded-full",
-              popular ? "bg-primary/20" : "bg-muted"
-            )}>
-              <CheckCircle2 className={cn(
-                "size-3.5",
-                popular ? "text-primary" : "text-muted-foreground"
-              )} />
-            </div>
-            <span className="text-foreground">{feature}</span>
-          </li>
-        ))}
-      </ul>
-
-      <Button
-        type="button"
-        className={cn(
-          "w-full transition-all duration-300",
-          popular && "shadow-lg shadow-primary/25 hover:shadow-primary/40"
-        )}
-        variant={popular ? "default" : "outline"}
-        onClick={onContact}
-      >
-        {cta}
-      </Button>
-    </div>
-  );
-}
-
-// =============================================================================
-// FAQ Item
-// =============================================================================
-
-function FAQItem({ question, answer }: { question: string; answer: string }) {
-  return (
-    <AccordionItem value={question}>
-      <AccordionTrigger className="text-left text-base font-semibold hover:no-underline">
-        {question}
-      </AccordionTrigger>
-      <AccordionContent className="text-muted-foreground leading-relaxed">
-        {answer}
-      </AccordionContent>
-    </AccordionItem>
-  );
-}
-
-// =============================================================================
-// Main Landing Page
-// =============================================================================
 
 export function LandingPage() {
   const { t, dir } = useTranslation();
   const isRTL = dir === "rtl";
 
-  const contactHref =
-    process.env.NEXT_PUBLIC_CONTACT_WHATSAPP?.trim()
-      ? `https://wa.me/${process.env.NEXT_PUBLIC_CONTACT_WHATSAPP.trim().replace(/\D/g, "")}`
-      : "#contact";
+  const contactHref = process.env.NEXT_PUBLIC_CONTACT_WHATSAPP?.trim()
+    ? `https://wa.me/${process.env.NEXT_PUBLIC_CONTACT_WHATSAPP.trim().replace(/\D/g, "")}`
+    : "#contact";
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
@@ -540,490 +158,327 @@ export function LandingPage() {
     },
   ];
 
-  const testimonials = [
+  const features = [
     {
-      quote: isRTL
-        ? "نظام رائع غير طريقة عملي بالكامل. الفواتير سهلة وسريعة والعملاء سعداء."
-        : "An amazing system that completely changed how I work. Invoicing is easy and fast, customers are happy.",
-      author: isRTL ? "أحمد محمد" : "Ahmed Mohamed",
-      role: isRTL ? "مدير ورشة" : "Workshop Manager",
-      rating: 5,
+      icon: Wrench,
+      title: isRTL ? "استقبال وصيانة" : "Reception & service",
+      description: isRTL
+        ? "من دخول السيارة حتى التسليم بدون فوضى ورق"
+        : "From car intake to handover without paper chaos",
     },
     {
-      quote: isRTL
-        ? "أفضل استثمار قمت به لورشتي. تنبيهات المخزون أنقذتني من نفاد قطع الغيار."
-        : "The best investment I made for my workshop. Stock alerts saved me from running out of spare parts.",
-      author: isRTL ? "خالد العلي" : "Khaled Al-Ali",
-      role: isRTL ? "صاحب مركز" : "Center Owner",
-      rating: 5,
+      icon: Package,
+      title: isRTL ? "مخزن عملي" : "Practical inventory",
+      description: isRTL
+        ? "كميات، حد أدنى، وحركات شراء بسيطة"
+        : "Stock levels, minimums, and simple purchasing moves",
     },
     {
-      quote: isRTL
-        ? "دعم فني ممتاز ونظام سهل الاستخدام. أنصح به بشدة."
-        : "Excellent technical support and easy-to-use system. Highly recommended.",
-      author: isRTL ? "سامي عبدالله" : "Sami Abdullah",
-      role: isRTL ? "مشرف خدمات" : "Service Supervisor",
-      rating: 5,
-    },
-  ];
-
-  const pricingPlans = [
-    {
-      name: isRTL ? "المجانية" : "Free",
-      price: "0",
-      period: isRTL ? "شهر" : "month",
-      description: isRTL ? "للبدء والتجربة" : "To get started and try",
-      features: [
-        isRTL ? "100 عميل" : "100 customers",
-        isRTL ? "50 منتج" : "50 products",
-        isRTL ? "فواتير غير محدودة" : "Unlimited invoices",
-        isRTL ? "دعم عبر البريد" : "Email support",
-      ],
-      cta: isRTL ? "تواصل معنا" : "Contact us",
+      icon: Receipt,
+      title: isRTL ? "فواتير ونقطة بيع" : "Invoices & POS",
+      description: isRTL
+        ? "بيع كاش أو على فاتورة الورشة بنفس النظام"
+        : "Cash sales or workshop invoices in one system",
     },
     {
-      name: isRTL ? "الاحترافية" : "Pro",
-      price: "49",
-      period: isRTL ? "شهر" : "month",
-      description: isRTL ? "للورش المتنامية" : "For growing workshops",
-      features: [
-        isRTL ? "عملاء غير محدودين" : "Unlimited customers",
-        isRTL ? "منتجات غير محدودة" : "Unlimited products",
-        isRTL ? "واتساب تلقائي" : "Auto WhatsApp",
-        isRTL ? "تقارير متقدمة" : "Advanced reports",
-        isRTL ? "دعم م priority" : "Priority support",
-      ],
-      popular: true,
-      cta: isRTL ? "تواصل معنا" : "Contact us",
-    },
-    {
-      name: isRTL ? "المؤسسية" : "Enterprise",
-      price: isRTL ? "تواصل معنا" : "Contact us",
-      period: "",
-      description: isRTL ? "للشركات الكبيرة" : "For large companies",
-      features: [
-        isRTL ? "كل ميزات الاحترافية" : "All Pro features",
-        isRTL ? "API للربط" : "API access",
-        isRTL ? "استضافة خاصة" : "Private hosting",
-        isRTL ? "مدير حساب مخصص" : "Dedicated account manager",
-        isRTL ? "تخصيص كامل" : "Full customization",
-      ],
-      cta: isRTL ? "تواصل معنا" : "Contact us",
+      icon: Bell,
+      title: isRTL ? "واتساب للزبون" : "Customer WhatsApp",
+      description: isRTL
+        ? "إشعار جاهزية أو تذكير صيانة برسالة واحدة"
+        : "Ready notices or service reminders in one message",
     },
   ];
 
-  const faqs = [
+  const plans = [
     {
-      question: isRTL ? "كيف أحصل على النظام لورشتي؟" : "How do I get the system for my workshop?",
-      answer: isRTL
-        ? "تواصل معنا من الصفحة وسنفعّل لك ورشة خاصة على نطاق فرعي خاص بك."
-        : "Contact us from this page and we will activate a dedicated workshop subdomain for you.",
+      name: isRTL ? "أساسي" : "Basic",
+      price: isRTL ? "حسب الاتفاق" : "Custom",
+      points: [
+        isRTL ? "استقبال وفواتير" : "Reception & invoices",
+        isRTL ? "مخزن ومنتجات" : "Inventory & products",
+        isRTL ? "فرع واحد" : "One branch",
+      ],
     },
     {
-      question: isRTL ? "هل النظام يدعم اللغة العربية؟" : "Does the system support Arabic?",
-      answer: isRTL
-        ? "نعم، النظام يدعم اللغتين العربية والإنجليزية مع واجهة سهلة للتبديل بينهما."
-        : "Yes, the system supports both Arabic and English languages with an easy interface to switch between them.",
+      name: isRTL ? "احترافي" : "Pro",
+      price: isRTL ? "حسب الاتفاق" : "Custom",
+      featured: true,
+      points: [
+        isRTL ? "كل الأساسي" : "Everything in Basic",
+        isRTL ? "مشتريات وموردين" : "Purchasing & suppliers",
+        isRTL ? "تقارير أوضح" : "Clearer reports",
+        isRTL ? "دعم أولوية" : "Priority support",
+      ],
     },
-    {
-      question: isRTL ? "كيف يعمل تكامل واتساب؟" : "How does WhatsApp integration work?",
-      answer: isRTL
-        ? "يمكنك إرسال الفواتير وتذكيرات الصيانة تلقائياً للعملاء عبر واتساب بضغطة زر واحدة."
-        : "You can send invoices and maintenance reminders automatically to customers via WhatsApp with one click.",
-    },
-    {
-      question: isRTL ? "هل بياناتي آمنة؟" : "Is my data secure?",
-      answer: isRTL
-        ? "نستخدم تشفير SSL على جميع البيانات ونسخ احتياطي يومي لضمان أمان معلوماتك."
-        : "We use SSL encryption on all data and daily backups to ensure your information is secure.",
-    },
-  ];
-
-  const logos = [
-    "Toyota", "Nissan", "Honda", "BMW", "Mercedes", "Hyundai"
   ];
 
   return (
-    <div className="relative min-h-screen bg-background" dir={dir}>
-      {/* Animated gradient background */}
-      <div className="pointer-events-none fixed inset-0">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--tw-gradient-stops))] from-primary/5 via-transparent to-transparent" />
-        <div className="absolute top-1/4 -left-32 size-96 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute bottom-1/4 -right-32 size-96 rounded-full bg-primary/5 blur-3xl" />
-      </div>
+    <div
+      className="relative min-h-screen bg-[#f4f5f2] text-zinc-900"
+      dir={dir}
+      style={{ fontFamily: "var(--font-sans)" }}
+    >
+      <div
+        className="pointer-events-none fixed inset-0 opacity-[0.45]"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse at top, rgba(185,229,0,0.12), transparent 55%), repeating-linear-gradient(0deg, transparent, transparent 47px, rgba(24,24,27,0.035) 47px, rgba(24,24,27,0.035) 48px), repeating-linear-gradient(90deg, transparent, transparent 47px, rgba(24,24,27,0.035) 47px, rgba(24,24,27,0.035) 48px)",
+        }}
+      />
 
-      {/* Navigation */}
-      <header className="relative z-50 border-b backdrop-blur-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+      <header className="relative z-20 border-b border-zinc-900/8 bg-[#f4f5f2]/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-zinc-900">
               <Car className="size-5" />
             </div>
-            <span className="font-bold text-lg">{t.app.name}</span>
+            <span className="font-display text-xl font-bold tracking-tight">
+              {isRTL ? "ورشتك" : "Warshtech"}
+            </span>
           </div>
-
-          <nav className="hidden items-center gap-8 md:flex">
-            <NavLink href="#how-it-works">{isRTL ? "كيف يعمل" : "How it works"}</NavLink>
-            <NavLink href="#features">{isRTL ? "الميزات" : "Features"}</NavLink>
-            <NavLink href="#pricing">{isRTL ? "الأسعار" : "Pricing"}</NavLink>
-            <NavLink href="#faq">{isRTL ? "الأسئلة الشائعة" : "FAQ"}</NavLink>
+          <nav className="hidden items-center gap-7 text-sm text-zinc-600 md:flex">
+            <a href="#how" className="hover:text-zinc-900">
+              {isRTL ? "كيف يعمل" : "How it works"}
+            </a>
+            <a href="#features" className="hover:text-zinc-900">
+              {isRTL ? "الميزات" : "Features"}
+            </a>
+            <a href="#pricing" className="hover:text-zinc-900">
+              {isRTL ? "الأسعار" : "Pricing"}
+            </a>
+            <a href="#contact" className="hover:text-zinc-900">
+              {isRTL ? "تواصل" : "Contact"}
+            </a>
           </nav>
-
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            <Button size="sm" onClick={() => scrollTo("contact")}>
+            <Button
+              size="sm"
+              className="bg-zinc-900 text-white hover:bg-zinc-800"
+              onClick={() => scrollTo("contact")}
+            >
               {isRTL ? "تواصل معنا" : "Contact us"}
             </Button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative px-6 pt-16 pb-8">
-        <div className="mx-auto max-w-7xl">
-          <div className="text-center mb-16">
-            <AnimatedSection>
-              <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm font-medium text-primary mb-6">
-                <Sparkles className="size-4" />
-                {t.landing.hero.subtitle}
-                <ChevronRight className="size-4" />
-              </div>
-            </AnimatedSection>
-
-            <AnimatedSection delay={100}>
-              <h1 className="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl leading-tight mb-6">
-                {isRTL
-                  ? "نظام إدارة الورش الأكثر تطوراً"
-                  : "The most advanced workshop management system"}
-              </h1>
-            </AnimatedSection>
-
-            <AnimatedSection delay={200}>
-              <p className="mx-auto max-w-2xl text-lg text-muted-foreground mb-10">
-                {isRTL
-                  ? "أدر ورشتك بذكاء مع الفواتير الرقمية، إدارة المخزون، وتكامل واتساب"
-                  : "Manage your workshop smartly with digital invoices, inventory management, and WhatsApp integration"}
-              </p>
-            </AnimatedSection>
-
-            <AnimatedSection delay={300}>
-              <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
-                <Button
-                  size="lg"
-                  className="gap-2 px-8"
-                  onClick={() => scrollTo("features")}
-                >
-                  {t.landing.hero.ctaPrimary}
-                  {isRTL ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="gap-2"
-                  onClick={() => scrollTo("contact")}
-                >
-                  <MessageCircle className="size-4" />
-                  {t.landing.hero.ctaSecondary}
-                </Button>
-              </div>
-            </AnimatedSection>
-          </div>
-
-          {/* Dashboard Mockup */}
-          <HeroDashboard />
-        </div>
-      </section>
-
-      {/* Trust Logos */}
-      <section className="border-y bg-muted/30 px-6 py-12">
-        <div className="mx-auto max-w-7xl">
-          <p className="text-center text-sm text-muted-foreground mb-8">
-            {isRTL ? "موثوق من آلاف الورش والمراكز" : "Trusted by thousands of workshops & centers"}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-8 md:gap-16 opacity-50">
-            {logos.map((logo, i) => (
-              <span key={i} className="text-lg font-bold text-muted-foreground">
-                {logo}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section id="how-it-works" className="px-6 py-24">
-        <div className="mx-auto max-w-7xl">
-          <AnimatedSection className="text-center mb-16">
-            <p className="text-sm font-medium text-primary mb-2">
-              {isRTL ? "بسيط وسريع" : "Simple & Fast"}
+      {/* Hero: brand + one line + CTA + full-bleed panel */}
+      <section className="relative z-10">
+        <div className="mx-auto grid max-w-6xl overflow-hidden border-x border-zinc-900/8 md:min-h-[78vh] md:grid-cols-[1.05fr_0.95fr]">
+          <div className="flex flex-col justify-center px-5 py-14 sm:px-10 lg:px-14">
+            <p className="mb-5 text-xs font-semibold tracking-[0.2em] text-zinc-500 uppercase">
+              {isRTL ? "نظام إدارة الورش" : "Workshop OS"}
             </p>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            <h1 className="font-display text-5xl font-bold leading-[1.05] tracking-tight text-zinc-950 sm:text-6xl lg:text-7xl">
+              {isRTL ? "ورشتك" : "Warshtech"}
+            </h1>
+            <p className="mt-5 max-w-md text-lg leading-relaxed text-zinc-600">
+              {isRTL
+                ? "من الاستقبال إلى التسليم — نظام واحد لورشتك."
+                : "From reception to delivery — one system for your workshop."}
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button
+                size="lg"
+                className="bg-primary px-7 text-zinc-900 hover:bg-primary/90"
+                onClick={() => scrollTo("contact")}
+              >
+                <MessageCircle className="size-4" />
+                {t.landing.hero.ctaSecondary}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-zinc-300 bg-transparent"
+                onClick={() => scrollTo("how")}
+              >
+                {t.landing.hero.ctaPrimary}
+              </Button>
+            </div>
+          </div>
+          <HeroPanel isRTL={isRTL} />
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section id="how" className="relative z-10 px-5 py-20 sm:px-8">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-14 text-center">
+            <p className="text-sm font-semibold text-primary">
+              {isRTL ? "بسيط وسريع" : "Simple & fast"}
+            </p>
+            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">
               {isRTL ? "كيف يعمل؟" : "How it works?"}
             </h2>
-            <p className="mt-4 text-muted-foreground max-w-2xl mx-auto">
+            <p className="mx-auto mt-3 max-w-xl text-zinc-600">
               {isRTL
                 ? "من الاستقبال إلى التسليم — نظام واحد لورشتك"
                 : "From reception to delivery — one system for your workshop"}
             </p>
-          </AnimatedSection>
-
-          <div className="grid gap-8 md:grid-cols-3">
-            {steps.map((step, i) => (
-              <AnimatedSection key={step.number} delay={i * 100}>
-                <StepCard {...step} />
-              </AnimatedSection>
-            ))}
           </div>
-        </div>
-      </section>
 
-      {/* Bento Features Grid */}
-      <section id="features" className="px-6 py-24 bg-muted/30">
-        <div className="mx-auto max-w-7xl">
-          <AnimatedSection className="text-center mb-16">
-            <p className="text-sm font-medium text-primary mb-2">{t.landing.features.title}</p>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              {t.landing.features.subtitle}
-            </h2>
-          </AnimatedSection>
-
-          <div className="grid gap-6 md:grid-cols-3">
-            <AnimatedSection delay={0}>
-              <BentoCard
-                title={t.landing.features.customers.title}
-                description={t.landing.features.customers.description}
-                icon={Users}
-              />
-            </AnimatedSection>
-
-            <AnimatedSection delay={50}>
-              <BentoCard
-                title={t.landing.features.invoices.title}
-                description={t.landing.features.invoices.description}
-                icon={FileText}
-              />
-            </AnimatedSection>
-
-            <AnimatedSection delay={100}>
-              <BentoCard
-                title={t.landing.features.products.title}
-                description={t.landing.features.products.description}
-                icon={Package}
-              />
-            </AnimatedSection>
-
-            <AnimatedSection delay={150}>
-              <BentoCard
-                title={t.landing.features.services.title}
-                description={t.landing.features.services.description}
-                icon={Wrench}
-                colSpan={2}
-                className="bg-primary/5"
-              />
-            </AnimatedSection>
-
-            <AnimatedSection delay={200}>
-              <BentoCard
-                title={t.landing.features.whatsapp.title}
-                description={t.landing.features.whatsapp.description}
-                icon={MessageCircle}
-              />
-            </AnimatedSection>
-
-            <AnimatedSection delay={250}>
-              <BentoCard
-                title={t.landing.features.users.title}
-                description={t.landing.features.users.description}
-                icon={ShieldCheck}
-              />
-            </AnimatedSection>
-
-            <AnimatedSection delay={300}>
-              <BentoCard
-                title={t.landing.features.employees.title}
-                description={t.landing.features.employees.description}
-                icon={UserCog}
-              />
-            </AnimatedSection>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats Section */}
-      <section className="px-6 py-16">
-        <div className="mx-auto max-w-7xl">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { value: "1,500+", label: t.landing.stats.activeUsers },
-              { value: "320+", label: t.landing.stats.workshops },
-              { value: "50K+", label: isRTL ? "فاتيرة شهرياً" : "Invoices monthly" },
-              { value: "99%", label: t.landing.stats.satisfaction },
-            ].map((stat, i) => (
-              <AnimatedSection key={i} delay={i * 50}>
-                <div className="text-center p-6 rounded-2xl border bg-card">
-                  <p className="text-4xl font-bold text-primary">{stat.value}</p>
-                  <p className="mt-2 text-sm text-muted-foreground">{stat.label}</p>
+          <div className="relative grid gap-10 md:grid-cols-3 md:gap-6">
+            <div className="pointer-events-none absolute top-[2.15rem] right-[12%] left-[12%] hidden h-px bg-zinc-300 md:block" />
+            {steps.map((step) => {
+              const Icon = step.icon;
+              return (
+                <div key={step.number} className="relative text-center">
+                  <div className="relative z-10 mx-auto mb-5 flex size-14 items-center justify-center rounded-xl bg-primary font-display text-lg font-bold text-zinc-900 shadow-[0_0_0_8px_#f4f5f2]">
+                    {step.number}
+                  </div>
+                  <div className="mx-auto mb-3 inline-flex rounded-lg bg-zinc-900/5 p-2.5 text-zinc-800">
+                    <Icon className="size-5" />
+                  </div>
+                  <h3 className="font-display text-xl font-bold">
+                    {step.title}
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-zinc-600">
+                    {step.description}
+                  </p>
                 </div>
-              </AnimatedSection>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section className="px-6 py-24 bg-muted/30">
-        <div className="mx-auto max-w-7xl">
-          <AnimatedSection className="text-center mb-16">
-            <p className="text-sm font-medium text-primary mb-2">
-              {t.landing.testimonials.title}
-            </p>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              {isRTL ? "ماذا يقول عملاؤنا؟" : "What our customers say?"}
+      {/* Features */}
+      <section
+        id="features"
+        className="relative z-10 border-y border-zinc-900/8 bg-white/60 px-5 py-20 sm:px-8"
+      >
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-12 max-w-2xl">
+            <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              {t.landing.features.title}
             </h2>
-          </AnimatedSection>
-
-          <div className="grid gap-6 md:grid-cols-3">
-            {testimonials.map((t, i) => (
-              <AnimatedSection key={i} delay={i * 100}>
-                <TestimonialCard {...t} />
-              </AnimatedSection>
-            ))}
+            <p className="mt-3 text-zinc-600">{t.landing.features.subtitle}</p>
+          </div>
+          <div className="grid gap-8 sm:grid-cols-2">
+            {features.map((feature) => {
+              const Icon = feature.icon;
+              return (
+                <div key={feature.title} className="flex gap-4">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary text-zinc-900">
+                    <Icon className="size-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-lg font-bold">
+                      {feature.title}
+                    </h3>
+                    <p className="mt-1 text-sm leading-relaxed text-zinc-600">
+                      {feature.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="px-6 py-24">
-        <div className="mx-auto max-w-7xl">
-          <AnimatedSection className="text-center mb-16">
-            <p className="text-sm font-medium text-primary mb-2">
-              {isRTL ? "خطط الأسعار" : "Pricing Plans"}
-            </p>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              {isRTL ? "اختر الخطة المناسبة لك" : "Choose the right plan for you"}
+      <section id="pricing" className="relative z-10 px-5 py-20 sm:px-8">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-12 text-center">
+            <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              {isRTL ? "اختر ما يناسب ورشتك" : "Pick what fits your shop"}
             </h2>
-            <p className="mt-4 text-muted-foreground max-w-2xl mx-auto">
+            <p className="mx-auto mt-3 max-w-xl text-zinc-600">
               {isRTL
-                ? "اختر ما يناسب ورشتك وتواصل معنا للتفعيل"
-                : "Pick what fits your workshop and contact us to activate"}
+                ? "التفعيل بعد تواصل مباشر — بدون تسجيل ذاتي من الموقع"
+                : "Activation after direct contact — no self-serve signup on this site"}
             </p>
-          </AnimatedSection>
-
-          <div className="grid gap-6 md:grid-cols-3 items-center">
-            {pricingPlans.map((plan, i) => (
-              <AnimatedSection key={i} delay={i * 100}>
-                <PricingCard {...plan} onContact={() => scrollTo("contact")} />
-              </AnimatedSection>
+          </div>
+          <div className="mx-auto grid max-w-3xl gap-5 md:grid-cols-2">
+            {plans.map((plan) => (
+              <div
+                key={plan.name}
+                className={cn(
+                  "rounded-2xl border p-6",
+                  plan.featured
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-900/10 bg-white",
+                )}
+              >
+                <p className="text-sm font-medium opacity-70">{plan.name}</p>
+                <p className="mt-2 font-display text-2xl font-bold">
+                  {plan.price}
+                </p>
+                <ul className="mt-5 space-y-2.5">
+                  {plan.points.map((point) => (
+                    <li key={point} className="flex items-center gap-2 text-sm">
+                      <CheckCircle2
+                        className={cn(
+                          "size-4 shrink-0",
+                          plan.featured ? "text-primary" : "text-zinc-700",
+                        )}
+                      />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  className={cn(
+                    "mt-6 w-full",
+                    plan.featured
+                      ? "bg-primary text-zinc-900 hover:bg-primary/90"
+                      : "bg-zinc-900 text-white hover:bg-zinc-800",
+                  )}
+                  onClick={() => scrollTo("contact")}
+                >
+                  {isRTL ? "تواصل معنا" : "Contact us"}
+                </Button>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* FAQ */}
-      <section id="faq" className="px-6 py-24 bg-muted/30">
-        <div className="mx-auto max-w-3xl">
-          <AnimatedSection className="text-center mb-12">
-            <p className="text-sm font-medium text-primary mb-2">FAQ</p>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              {isRTL ? "الأسئلة الشائعة" : "Frequently Asked Questions"}
-            </h2>
-          </AnimatedSection>
-
-          <AnimatedSection>
-            <Accordion type="single" collapsible className="w-full">
-              {faqs.map((faq, i) => (
-                <FAQItem key={i} {...faq} />
-              ))}
-            </Accordion>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* Contact / CTA */}
-      <section id="contact" className="px-6 py-24">
-        <div className="mx-auto max-w-5xl">
-          <AnimatedSection>
-            <div className="relative border-2 border-x-primary/20 overflow-hidden rounded-3xl bg-linear-to-br from-primary/40 via-30% via-white/0 to-primary/5 px-8 py-16 text-center text-primary">
-              <div className="relative z-10">
-                <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-4">
-                  {t.landing.cta.title}
-                </h2>
-                <p className="mx-auto max-w-lg text-lg text-muted-foreground mb-8">
-                  {t.landing.cta.subtitle}
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-4">
-                  <a href={contactHref} target={contactHref.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
-                    <Button size="lg" className="gap-2">
-                      <MessageCircle className="size-4" />
-                      {t.landing.cta.button}
-                    </Button>
-                  </a>
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="gap-2"
-                    onClick={() => scrollTo("features")}
-                  >
-                    {t.landing.hero.ctaPrimary}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t px-6 py-12">
-        <div className="mx-auto max-w-7xl">
-          <div className="grid gap-8 md:grid-cols-4 mb-8">
-            <div className="md:col-span-2">
-              <div className="flex items-center gap-2 mb-4">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Car className="size-4" />
-                </div>
-                <span className="font-bold">{t.app.name}</span>
-              </div>
-              <p className="text-sm text-muted-foreground max-w-sm">
-                {isRTL
-                  ? "نظام احترافي لإدارة مراكز خدمة السيارات مع إدارة العملاء، الفواتير، المخزون، والتقارير."
-                  : "Professional system for managing car service centers with customer management, invoicing, inventory, and reports."}
-              </p>
-            </div>
-            <div>
-              <h4 className="font-semibold mb-4">{isRTL ? "المنتج" : "Product"}</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><Link href="#features" className="hover:text-foreground">{isRTL ? "الميزات" : "Features"}</Link></li>
-                <li><Link href="#pricing" className="hover:text-foreground">{isRTL ? "الأسعار" : "Pricing"}</Link></li>
-                <li><Link href="#faq" className="hover:text-foreground">{isRTL ? "الأسئلة" : "FAQ"}</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold mb-4">{isRTL ? "تواصل" : "Contact"}</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <a href={contactHref} className="hover:text-foreground">
-                    {isRTL ? "واتساب / تواصل" : "WhatsApp / Contact"}
-                  </a>
-                </li>
-                <li>
-                  <Link href="#pricing" className="hover:text-foreground">
-                    {isRTL ? "الأسعار" : "Pricing"}
-                  </Link>
-                </li>
-              </ul>
-            </div>
+      {/* Contact */}
+      <section id="contact" className="relative z-10 px-5 pb-20 sm:px-8">
+        <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl bg-zinc-950 px-6 py-14 text-center text-white sm:px-12">
+          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            {t.landing.cta.title}
+          </h2>
+          <p className="mx-auto mt-3 max-w-lg text-zinc-400">
+            {t.landing.cta.subtitle}
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href={contactHref}
+              target={contactHref.startsWith("http") ? "_blank" : undefined}
+              rel="noreferrer"
+            >
+              <Button
+                size="lg"
+                className="bg-primary px-8 text-zinc-900 hover:bg-primary/90"
+              >
+                <MessageCircle className="size-4" />
+                {t.landing.cta.button}
+              </Button>
+            </a>
           </div>
-          <div className="pt-8 border-t flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-muted-foreground">
-              {new Date().getFullYear()} {t.app.name}. {t.landing.footer.rights}
-            </p>
-            <div className="flex items-center gap-4">
-              <Globe className="size-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">
-                {isRTL ? "العربية / English" : "English / العربية"}
-              </span>
+        </div>
+      </section>
+
+      <footer className="relative z-10 border-t border-zinc-900/8 px-5 py-10 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="flex items-center gap-2">
+            <div className="flex size-8 items-center justify-center rounded-md bg-primary text-zinc-900">
+              <Car className="size-4" />
             </div>
+            <span className="font-display font-bold">
+              {isRTL ? "ورشتك" : "Warshtech"}
+            </span>
+          </div>
+          <p className="text-sm text-zinc-500">
+            {new Date().getFullYear()} · {t.landing.footer.rights}
+          </p>
+          <div className="flex items-center gap-2 text-sm text-zinc-500">
+            <Globe className="size-3.5" />
+            {isRTL ? "العراق" : "Iraq"}
           </div>
         </div>
       </footer>

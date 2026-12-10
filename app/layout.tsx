@@ -10,14 +10,14 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'إدارة مركز السيارات',
-  description: 'نظام إدارة مراكز خدمة السيارات - لوحة تحكم متكاملة لإدارة العملاء والمنتجات والخدمات والموظفين',
-  generator: 'v0.app',
+  title: 'ورشتك | نظام إدارة ورش السيارات',
+  description:
+    'من الاستقبال إلى التسليم — نظام واحد لإدارة ورشة السيارات: فواتير، مخزن، صيانة، وواتساب.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'مركز السيارات',
+    title: 'ورشتك',
   },
   icons: {
     icon: [
