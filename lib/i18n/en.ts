@@ -922,8 +922,8 @@ export const en = {
       title: "Car Workshop Management System",
       subtitle: "A complete solution for managing car workshops efficiently",
       description: "A smart system for managing customers, invoices, products, services, employees, users and roles, with automated WhatsApp notifications",
-      ctaPrimary: "Get Started",
-      ctaSecondary: "Learn More",
+      ctaPrimary: "Learn More",
+      ctaSecondary: "Contact Us",
     },
     features: {
       title: "Key Features",
@@ -968,8 +968,8 @@ export const en = {
     },
     cta: {
       title: "Ready to transform your workshop management?",
-      subtitle: "Sign up now and get started in minutes",
-      button: "Start for Free",
+      subtitle: "Contact us to see how we can help your workshop",
+      button: "Contact Us",
     },
     footer: {
       rights: "All rights reserved",

@@ -18,7 +18,6 @@ import {
   Star,
   Quote,
   ChevronDown,
-  Play,
   Zap,
   TrendingUp,
   Settings,
@@ -402,6 +401,7 @@ function PricingCard({
   features,
   popular,
   cta,
+  onContact,
 }: {
   name: string;
   price: string;
@@ -410,6 +410,7 @@ function PricingCard({
   features: string[];
   popular?: boolean;
   cta: string;
+  onContact: () => void;
 }) {
   return (
     <div
@@ -464,11 +465,13 @@ function PricingCard({
       </ul>
 
       <Button
+        type="button"
         className={cn(
           "w-full transition-all duration-300",
           popular && "shadow-lg shadow-primary/25 hover:shadow-primary/40"
         )}
         variant={popular ? "default" : "outline"}
+        onClick={onContact}
       >
         {cta}
       </Button>
@@ -501,23 +504,38 @@ export function LandingPage() {
   const { t, dir } = useTranslation();
   const isRTL = dir === "rtl";
 
+  const contactHref =
+    process.env.NEXT_PUBLIC_CONTACT_WHATSAPP?.trim()
+      ? `https://wa.me/${process.env.NEXT_PUBLIC_CONTACT_WHATSAPP.trim().replace(/\D/g, "")}`
+      : "#contact";
+
+  const scrollTo = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  };
+
   const steps = [
     {
       number: "01",
-      title: isRTL ? "أنشئ حسابك" : "Create your account",
-      description: isRTL ? "سجل في دقائق وابدأ بإعداد ورشتك" : "Sign up in minutes and set up your workshop",
+      title: isRTL ? "استقبل الزبون" : "Receive the customer",
+      description: isRTL
+        ? "سجّل السيارة والخدمة من الاستقبال بسرعة"
+        : "Register the car and service from reception quickly",
       icon: Users,
     },
     {
       number: "02",
-      title: isRTL ? "أضف بياناتك" : "Add your data",
-      description: isRTL ? "أدخل العملاء، المنتجات، والخدمات" : "Enter customers, products, and services",
+      title: isRTL ? "تابع المخزون والعمل" : "Track stock & work",
+      description: isRTL
+        ? "المنتجات، الفواتير، والصيانة في مكان واحد"
+        : "Products, invoices, and maintenance in one place",
       icon: Package,
     },
     {
       number: "03",
-      title: isRTL ? "ابدأ العمل" : "Start working",
-      description: isRTL ? "أنشئ الفواتير وتابع عملك بكفاءة" : "Create invoices and track your work efficiently",
+      title: isRTL ? "سلّم الفاتورة" : "Deliver the invoice",
+      description: isRTL
+        ? "فواتير واضحة وتنبيهات واتساب للزبون"
+        : "Clear invoices and WhatsApp alerts for the customer",
       icon: FileText,
     },
   ];
@@ -561,7 +579,7 @@ export function LandingPage() {
         isRTL ? "فواتير غير محدودة" : "Unlimited invoices",
         isRTL ? "دعم عبر البريد" : "Email support",
       ],
-      cta: isRTL ? "ابدأ مجاناً" : "Start for free",
+      cta: isRTL ? "تواصل معنا" : "Contact us",
     },
     {
       name: isRTL ? "الاحترافية" : "Pro",
@@ -576,7 +594,7 @@ export function LandingPage() {
         isRTL ? "دعم م priority" : "Priority support",
       ],
       popular: true,
-      cta: isRTL ? "اشترك الآن" : "Subscribe now",
+      cta: isRTL ? "تواصل معنا" : "Contact us",
     },
     {
       name: isRTL ? "المؤسسية" : "Enterprise",
@@ -596,10 +614,10 @@ export function LandingPage() {
 
   const faqs = [
     {
-      question: isRTL ? "هل يمكنني تجربة النظام مجاناً؟" : "Can I try the system for free?",
+      question: isRTL ? "كيف أحصل على النظام لورشتي؟" : "How do I get the system for my workshop?",
       answer: isRTL
-        ? "نعم! يمكنك البدء بالخطة المجانية والتي تتيح لك إدارة 100 عميل و50 منتج بدون أي تكلفة."
-        : "Yes! You can start with the free plan which allows you to manage 100 customers and 50 products at no cost.",
+        ? "تواصل معنا من الصفحة وسنفعّل لك ورشة خاصة على نطاق فرعي خاص بك."
+        : "Contact us from this page and we will activate a dedicated workshop subdomain for you.",
     },
     {
       question: isRTL ? "هل النظام يدعم اللغة العربية؟" : "Does the system support Arabic?",
@@ -653,12 +671,9 @@ export function LandingPage() {
 
           <div className="flex items-center gap-3">
             <LanguageSwitcher />
-            <Link href="/login" className="hidden sm:block">
-              <Button variant="ghost" size="sm">{t.auth.login}</Button>
-            </Link>
-            <Link href="/register">
-              <Button size="sm">{isRTL ? "ابدأ مجاناً" : "Get Started"}</Button>
-            </Link>
+            <Button size="sm" onClick={() => scrollTo("contact")}>
+              {isRTL ? "تواصل معنا" : "Contact us"}
+            </Button>
           </div>
         </div>
       </header>
@@ -693,20 +708,22 @@ export function LandingPage() {
 
             <AnimatedSection delay={300}>
               <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
-                <Link href="/register">
-                  <Button size="lg" className="gap-2 px-8">
-                    {t.landing.hero.ctaPrimary}
-                    {isRTL ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
-                  </Button>
-                </Link>
+                <Button
+                  size="lg"
+                  className="gap-2 px-8"
+                  onClick={() => scrollTo("features")}
+                >
+                  {t.landing.hero.ctaPrimary}
+                  {isRTL ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
+                </Button>
                 <Button
                   variant="outline"
                   size="lg"
                   className="gap-2"
-                  onClick={() => document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })}
+                  onClick={() => scrollTo("contact")}
                 >
-                  <Play className="size-4" />
-                  {isRTL ? "شاهد العرض" : "Watch Demo"}
+                  <MessageCircle className="size-4" />
+                  {t.landing.hero.ctaSecondary}
                 </Button>
               </div>
             </AnimatedSection>
@@ -745,8 +762,8 @@ export function LandingPage() {
             </h2>
             <p className="mt-4 text-muted-foreground max-w-2xl mx-auto">
               {isRTL
-                ? "ابدأ في 3 خطوات بسيطة واستمتع بنظام احترافي لإدارة ورشتك"
-                : "Start in 3 simple steps and enjoy a professional system for managing your workshop"}
+                ? "من الاستقبال إلى التسليم — نظام واحد لورشتك"
+                : "From reception to delivery — one system for your workshop"}
             </p>
           </AnimatedSection>
 
@@ -887,15 +904,15 @@ export function LandingPage() {
             </h2>
             <p className="mt-4 text-muted-foreground max-w-2xl mx-auto">
               {isRTL
-                ? "ابدأ مجاناً وقم بالترقية متى احتجت"
-                : "Start free and upgrade when you need"}
+                ? "اختر ما يناسب ورشتك وتواصل معنا للتفعيل"
+                : "Pick what fits your workshop and contact us to activate"}
             </p>
           </AnimatedSection>
 
           <div className="grid gap-6 md:grid-cols-3 items-center">
             {pricingPlans.map((plan, i) => (
               <AnimatedSection key={i} delay={i * 100}>
-                <PricingCard {...plan} />
+                <PricingCard {...plan} onContact={() => scrollTo("contact")} />
               </AnimatedSection>
             ))}
           </div>
@@ -922,34 +939,33 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="px-6 py-24">
+      {/* Contact / CTA */}
+      <section id="contact" className="px-6 py-24">
         <div className="mx-auto max-w-5xl">
           <AnimatedSection>
             <div className="relative border-2 border-x-primary/20 overflow-hidden rounded-3xl bg-linear-to-br from-primary/40 via-30% via-white/0 to-primary/5 px-8 py-16 text-center text-primary">
-              {/* Decorative elements */}
-
               <div className="relative z-10">
                 <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-4">
-                  {isRTL ? "جاهز لتحويل ورشتك؟" : "Ready to transform your workshop?"}
+                  {t.landing.cta.title}
                 </h2>
-                <p className="mx-auto max-w-lg text-lg text-white/80 mb-8">
-                  {isRTL
-                    ? "انضم لأكثر من 1,500 ورشة تستخدم نظامنا يومياً"
-                    : "Join over 1,500 workshops using our system daily"}
+                <p className="mx-auto max-w-lg text-lg text-muted-foreground mb-8">
+                  {t.landing.cta.subtitle}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-4">
-                  <Link href="/register">
+                  <a href={contactHref} target={contactHref.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
                     <Button size="lg" className="gap-2">
+                      <MessageCircle className="size-4" />
                       {t.landing.cta.button}
-                      {isRTL ? <ArrowLeft className="size-4" /> : <ArrowRight className="size-4" />}
                     </Button>
-                  </Link>
-                  <Link href="/login">
-                    <Button size="lg" variant="outline" className="border-white/30 text-white hover:bg-white/10">
-                      {t.auth.login}
-                    </Button>
-                  </Link>
+                  </a>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => scrollTo("features")}
+                  >
+                    {t.landing.hero.ctaPrimary}
+                  </Button>
                 </div>
               </div>
             </div>
@@ -983,11 +999,18 @@ export function LandingPage() {
               </ul>
             </div>
             <div>
-              <h4 className="font-semibold mb-4">{isRTL ? "الدعم" : "Support"}</h4>
+              <h4 className="font-semibold mb-4">{isRTL ? "تواصل" : "Contact"}</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><Link href="/login" className="hover:text-foreground">{t.auth.login}</Link></li>
-                <li><Link href="/user-login" className="hover:text-foreground">{t.auth.staffLoginTitle}</Link></li>
-                <li><Link href="/register" className="hover:text-foreground">{t.auth.createAccount}</Link></li>
+                <li>
+                  <a href={contactHref} className="hover:text-foreground">
+                    {isRTL ? "واتساب / تواصل" : "WhatsApp / Contact"}
+                  </a>
+                </li>
+                <li>
+                  <Link href="#pricing" className="hover:text-foreground">
+                    {isRTL ? "الأسعار" : "Pricing"}
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
