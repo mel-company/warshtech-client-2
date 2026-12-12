@@ -7,6 +7,9 @@ export function productQrValue(product: Pick<Product, "id" | "barcode">): string
   return code || product.id;
 }
 
+/**
+ * Print via hidden iframe — no popup window (browsers block those after await).
+ */
 export async function printProductQrLabel(
   product: Pick<Product, "id" | "name" | "barcode" | "salePrice">,
   currencySymbol = "د.ع",
@@ -18,25 +21,25 @@ export async function printProductQrLabel(
     errorCorrectionLevel: "M",
   });
 
-  const w = window.open("", "_blank", "noopener,noreferrer,width=420,height=560");
-  if (!w) {
-    throw new Error("popup_blocked");
-  }
-
   const safeName = escapeHtml(product.name);
   const safeValue = escapeHtml(value);
   const price = Number(product.salePrice) || 0;
 
-  w.document.write(`<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <title>QR — ${safeName}</title>
   <style>
     @page { margin: 8mm; size: auto; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
       font-family: Tahoma, Arial, sans-serif;
+      background: #fff;
+      color: #111;
+    }
+    body {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -82,17 +85,74 @@ export async function printProductQrLabel(
     <img src="${qrDataUrl}" alt="QR" />
     <p class="code">${safeValue}</p>
   </div>
-  <script>
-    window.onload = function () {
-      setTimeout(function () {
-        window.focus();
-        window.print();
-      }, 150);
-    };
-  </script>
 </body>
-</html>`);
-  w.document.close();
+</html>`;
+
+  await printHtmlDocument(html);
+}
+
+function printHtmlDocument(html: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (typeof document === "undefined") {
+      reject(new Error("no_document"));
+      return;
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.style.opacity = "0";
+    iframe.style.pointerEvents = "none";
+
+    const cleanup = () => {
+      try {
+        iframe.remove();
+      } catch {
+        /* ignore */
+      }
+    };
+
+    iframe.onload = () => {
+      const win = iframe.contentWindow;
+      if (!win) {
+        cleanup();
+        reject(new Error("print_frame_missing"));
+        return;
+      }
+
+      // Wait a tick so the QR image paints before print dialog
+      setTimeout(() => {
+        try {
+          win.focus();
+          win.print();
+          resolve();
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error("print_failed"));
+        } finally {
+          // Keep frame briefly so some browsers finish spooling
+          setTimeout(cleanup, 1500);
+        }
+      }, 200);
+    };
+
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) {
+      cleanup();
+      reject(new Error("print_frame_missing"));
+      return;
+    }
+
+    doc.open();
+    doc.write(html);
+    doc.close();
+  });
 }
 
 function escapeHtml(input: string): string {

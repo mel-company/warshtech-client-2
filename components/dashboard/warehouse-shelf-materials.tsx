@@ -208,8 +208,10 @@ export function WarehouseShelfMaterialsPanel({
         },
         t.currency.symbol,
       );
-    } catch {
-      toast.error("تعذر فتح نافذة الطباعة");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "تعذر طباعة الملصق",
+      );
     }
   };
 

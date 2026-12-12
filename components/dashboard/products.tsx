@@ -1013,9 +1013,7 @@ export function ProductsPage() {
     } catch (error) {
       console.error("Failed to print QR:", error);
       toast.error(
-        error instanceof Error && error.message === "popup_blocked"
-          ? "اسمح بالنوافذ المنبثقة لطباعة الملصق"
-          : t.messages.error.general,
+        error instanceof Error ? error.message : t.messages.error.general,
       );
     }
   };
