@@ -566,6 +566,74 @@ export async function deleteWarehouseShelf(id: string): Promise<void> {
   emitWarehouseUpdated("storage");
 }
 
+export type ShelfProductRow = {
+  id: string;
+  name: string;
+  barcode?: string | null;
+  stock: number;
+  minStock: number;
+  unit: string;
+  salePrice: number;
+  itemCode?: string | null;
+  storagePath?: string;
+};
+
+export async function getShelfProducts(shelfId: string): Promise<{
+  shelf: WarehouseShelf;
+  pathCode: string;
+  products: ShelfProductRow[];
+}> {
+  return apiClient.get(`/warehouse/shelves/${encodeURIComponent(shelfId)}/products`);
+}
+
+export async function getUnassignedProducts(
+  take = 200,
+): Promise<ShelfProductRow[]> {
+  return apiClient.get(`/warehouse/unassigned-products?take=${take}`);
+}
+
+export async function assignProductsToShelf(
+  shelfId: string,
+  productIds: string[],
+  regenerateCodes = false,
+) {
+  const row = await apiClient.post<{
+    shelfId: string;
+    pathCode: string;
+    assignedCount: number;
+    assigned: Array<{ id: string; name: string; barcode: string | null; itemCode: string }>;
+  }>(`/warehouse/shelves/${encodeURIComponent(shelfId)}/assign`, {
+    productIds,
+    regenerateCodes,
+  });
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
+export async function autoPlaceProducts(input?: {
+  limit?: number;
+  sectorId?: string;
+}) {
+  const row = await apiClient.post<{
+    placed: number;
+    assignments: Array<{
+      productId: string;
+      productName: string;
+      shelfId: string;
+      itemCode: string;
+      pathCode: string;
+    }>;
+  }>("/warehouse/auto-place", input || {});
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
+export async function ensureWarehouseCodes() {
+  const row = await apiClient.post<{ ok: boolean }>("/warehouse/ensure-codes", {});
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
 export async function finalizeStockCountSession(input: {
   countId: string;
   actorName: string;

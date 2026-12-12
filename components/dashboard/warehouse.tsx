@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/table";
 import { ResponsiveModal } from "@/components/responsive-modal";
 import { WarehouseStoragePanel } from "@/components/dashboard/warehouse-storage";
+import { WarehouseShelfMaterialsPanel } from "@/components/dashboard/warehouse-shelf-materials";
 
 type LowStockRow = Product & { need: number };
 
@@ -64,7 +65,7 @@ export function WarehousePage() {
   const canWrite = hasPermission("products", "write");
   const sym = t.currency.symbol;
 
-  const [tab, setTab] = React.useState("storage");
+  const [tab, setTab] = React.useState("materials");
   const [isLoading, setIsLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
   const [products, setProducts] = React.useState<Product[]>([]);
@@ -325,6 +326,7 @@ export function WarehousePage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <TabsList>
             <TabsTrigger value="storage">أماكن التخزين</TabsTrigger>
+            <TabsTrigger value="materials">مواد الرفوف</TabsTrigger>
             <TabsTrigger value="low">نقص المخزون</TabsTrigger>
             <TabsTrigger value="movements">الحركات</TabsTrigger>
           </TabsList>
@@ -341,6 +343,10 @@ export function WarehousePage() {
 
         <TabsContent value="storage" className="space-y-3">
           <WarehouseStoragePanel canWrite={canWrite} />
+        </TabsContent>
+
+        <TabsContent value="materials" className="space-y-3">
+          <WarehouseShelfMaterialsPanel canWrite={canWrite} />
         </TabsContent>
 
         <TabsContent value="low" className="space-y-3">
