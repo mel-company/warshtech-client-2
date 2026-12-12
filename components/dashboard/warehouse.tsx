@@ -23,7 +23,9 @@ import {
   getSupplierPrices,
   getSuppliers,
   recordManualStockAdjustment,
+  resolvePreferredSupplier,
   saveSupplier,
+  suggestedReorderQty,
   WAREHOUSE_UPDATED_EVENT,
 } from "@/lib/warehouse-api";
 import { purchaseOrderWhatsappMessage, whatsappHref } from "@/lib/whatsapp";
@@ -53,6 +55,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ResponsiveModal } from "@/components/responsive-modal";
 import { WarehouseStoragePanel } from "@/components/dashboard/warehouse-storage";
 import { WarehouseShelfMaterialsPanel } from "@/components/dashboard/warehouse-shelf-materials";
@@ -83,6 +92,12 @@ export function WarehousePage() {
   const [pendingProduct, setPendingProduct] = React.useState<Product | null>(
     null,
   );
+  const [orderOpen, setOrderOpen] = React.useState(false);
+  const [orderProduct, setOrderProduct] = React.useState<Product | null>(null);
+  const [orderSupplierId, setOrderSupplierId] = React.useState("");
+  const [orderQty, setOrderQty] = React.useState(1);
+  const [orderUnitCost, setOrderUnitCost] = React.useState(0);
+  const [isOrdering, setIsOrdering] = React.useState(false);
   const [supForm, setSupForm] = React.useState<SupplierFormData>({
     name: "",
     phone: "",
@@ -153,33 +168,67 @@ export function WarehousePage() {
       .slice(0, 50);
   }, [movements, search]);
 
-  const orderFromSupplier = async (product: Product) => {
+  const openOrderDialog = (product: Product) => {
     if (!canWrite) return;
-    const supplier = suppliers.find((s) => s.isActive) || suppliers[0];
-    if (!supplier) {
+    const active = suppliers.filter((s) => s.isActive);
+    if (active.length === 0 && suppliers.length === 0) {
       setPendingProduct(product);
       setQuickSupOpen(true);
       return;
     }
 
-    const quote = prices.find(
-      (p) => p.supplierId === supplier.id && p.productId === product.id,
-    );
-    const qty = Math.max(
-      1,
-      (Number(product.minStock) || 5) * 2 - (Number(product.stock) || 0),
-    );
-    const unitCost = quote?.unitCost ?? Number(product.costPrice) ?? 0;
+    const resolved = resolvePreferredSupplier(product.id, prices, suppliers);
+    const fallback = active[0] || suppliers[0];
+    const supplier = resolved?.supplier || fallback;
+    const quote =
+      resolved?.quote ||
+      prices.find(
+        (p) => p.supplierId === supplier.id && p.productId === product.id,
+      );
 
+    setOrderProduct(product);
+    setOrderSupplierId(supplier.id);
+    setOrderQty(suggestedReorderQty(product));
+    setOrderUnitCost(
+      quote?.unitCost ?? Number(product.costPrice) ?? 0,
+    );
+    setOrderOpen(true);
+  };
+
+  const handleOrderSupplierChange = (supplierId: string) => {
+    setOrderSupplierId(supplierId);
+    if (!orderProduct) return;
+    const quote = prices.find(
+      (p) => p.supplierId === supplierId && p.productId === orderProduct.id,
+    );
+    if (quote) setOrderUnitCost(quote.unitCost);
+  };
+
+  const submitOrderToWhatsApp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canWrite || !orderProduct) return;
+    const supplier = suppliers.find((s) => s.id === orderSupplierId);
+    if (!supplier) {
+      toast.error("اختر المورد");
+      return;
+    }
+    const qty = Math.max(1, Math.floor(Number(orderQty) || 0));
+    if (qty < 1) {
+      toast.error("أدخل كمية صحيحة");
+      return;
+    }
+    const unitCost = Math.max(0, Number(orderUnitCost) || 0);
+
+    setIsOrdering(true);
     try {
       const po = await createPurchaseOrder({
         supplier,
         items: [
           {
-            productId: product.id,
-            productName: product.name,
-            barcode: product.barcode,
-            unit: product.unit,
+            productId: orderProduct.id,
+            productName: orderProduct.name,
+            barcode: orderProduct.barcode,
+            unit: orderProduct.unit,
             orderedQty: qty,
             unitCost,
           },
@@ -198,9 +247,9 @@ export function WarehousePage() {
         supplierName: supplier.name,
         items: [
           {
-            name: product.name,
+            name: orderProduct.name,
             qty,
-            unit: t.products.units[product.unit],
+            unit: t.products.units[orderProduct.unit],
             unitCost,
           },
         ],
@@ -210,10 +259,17 @@ export function WarehousePage() {
       });
       const href = whatsappHref(supplier.whatsapp || supplier.phone, msg);
       if (href) window.open(href, "_blank", "noopener,noreferrer");
+      else toast.error("رقم واتساب المورد غير صالح");
+
+      setOrderOpen(false);
+      setOrderProduct(null);
+      await load();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t.messages.error.general,
       );
+    } finally {
+      setIsOrdering(false);
     }
   };
 
@@ -224,12 +280,18 @@ export function WarehousePage() {
       return;
     }
     try {
-      await saveSupplier(supForm);
+      const saved = await saveSupplier(supForm);
       setQuickSupOpen(false);
       const target = pendingProduct;
       setPendingProduct(null);
       await load();
-      if (target) await orderFromSupplier(target);
+      if (target) {
+        setOrderProduct(target);
+        setOrderSupplierId(saved.id);
+        setOrderQty(suggestedReorderQty(target));
+        setOrderUnitCost(Number(target.costPrice) || 0);
+        setOrderOpen(true);
+      }
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t.messages.error.general,
@@ -300,7 +362,7 @@ export function WarehousePage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">أصناف تحت الحد الأدنى</p>
+            <p className="text-xs text-muted-foreground">أصناف قاربة النفاد</p>
             <p className="mt-1 text-2xl font-bold text-amber-600">
               {lowStock.length}
             </p>
@@ -327,7 +389,7 @@ export function WarehousePage() {
           <TabsList>
             <TabsTrigger value="storage">أماكن التخزين</TabsTrigger>
             <TabsTrigger value="materials">مواد الرفوف</TabsTrigger>
-            <TabsTrigger value="low">نقص المخزون</TabsTrigger>
+            <TabsTrigger value="low">قاربة النفاد</TabsTrigger>
             <TabsTrigger value="movements">الحركات</TabsTrigger>
           </TabsList>
           <div className="relative w-full sm:max-w-xs">
@@ -357,19 +419,22 @@ export function WarehousePage() {
           ) : lowStock.length === 0 ? (
             <Card>
               <CardContent className="py-10 text-center text-muted-foreground">
-                لا يوجد نقص حالياً — كل الأصناف فوق الحد الأدنى
+                لا يوجد أصناف قاربة النفاد — كل الأصناف فوق الحد الأدنى
               </CardContent>
             </Card>
           ) : (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">يحتاج إعادة طلب</CardTitle>
+                <CardTitle className="text-base">
+                  منتجات قاربة النفاد — اطلب من المورد عبر واتساب
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>الصنف</TableHead>
+                      <TableHead>المورد</TableHead>
                       <TableHead>الموقع</TableHead>
                       <TableHead>المخزون</TableHead>
                       <TableHead>الحد الأدنى</TableHead>
@@ -377,48 +442,60 @@ export function WarehousePage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {lowStock.map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell>
-                          <div className="font-medium">{p.name}</div>
-                        </TableCell>
-                        <TableCell className="max-w-[180px] truncate text-xs text-muted-foreground">
-                          {p.storagePath || "—"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              Number(p.stock) <= 0 ? "destructive" : "secondary"
-                            }
-                          >
-                            {Number(p.stock)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{Number(p.minStock)}</TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap justify-end gap-1">
-                            {canWrite && (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => openAdjust(p)}
-                                >
-                                  تعديل
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  onClick={() => void orderFromSupplier(p)}
-                                >
-                                  <MessageCircle className="ms-1 size-3.5" />
-                                  طلب للمورد
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {lowStock.map((p) => {
+                      const resolved = resolvePreferredSupplier(
+                        p.id,
+                        prices,
+                        suppliers,
+                      );
+                      return (
+                        <TableRow key={p.id}>
+                          <TableCell>
+                            <div className="font-medium">{p.name}</div>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {resolved?.supplier.name || "—"}
+                          </TableCell>
+                          <TableCell className="max-w-[180px] truncate text-xs text-muted-foreground">
+                            {p.storagePath || "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                Number(p.stock) <= 0
+                                  ? "destructive"
+                                  : "secondary"
+                              }
+                            >
+                              {Number(p.stock)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>{Number(p.minStock)}</TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap justify-end gap-1">
+                              {canWrite && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => openAdjust(p)}
+                                  >
+                                    تعديل
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    onClick={() => openOrderDialog(p)}
+                                  >
+                                    <MessageCircle className="ms-1 size-3.5" />
+                                    طلب من المورد
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -518,6 +595,101 @@ export function WarehousePage() {
               type="button"
               variant="outline"
               onClick={() => setAdjustOpen(false)}
+            >
+              إلغاء
+            </Button>
+          </div>
+        </form>
+      </ResponsiveModal>
+
+      <ResponsiveModal
+        open={orderOpen}
+        onOpenChange={setOrderOpen}
+        title="طلب من المورد"
+        description={
+          orderProduct
+            ? `${orderProduct.name} — الكمية تُرسل مع الطلب على واتساب`
+            : undefined
+        }
+      >
+        <form onSubmit={submitOrderToWhatsApp} className="space-y-4">
+          <div className="space-y-2">
+            <Label>المورد</Label>
+            <Select
+              value={orderSupplierId}
+              onValueChange={handleOrderSupplierChange}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="اختر المورد" />
+              </SelectTrigger>
+              <SelectContent>
+                {suppliers.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name}
+                    {s.whatsapp || s.phone
+                      ? ` — ${s.whatsapp || s.phone}`
+                      : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>الكمية</Label>
+              <Input
+                type="number"
+                min={1}
+                dir="ltr"
+                value={orderQty}
+                onChange={(e) => setOrderQty(Number(e.target.value) || 1)}
+              />
+              {orderProduct ? (
+                <p className="text-xs text-muted-foreground">
+                  الحالي: {Number(orderProduct.stock)} / حد أدنى{" "}
+                  {Number(orderProduct.minStock)}{" "}
+                  {t.products.units[orderProduct.unit]}
+                </p>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <Label>سعر الوحدة ({sym})</Label>
+              <Input
+                type="number"
+                min={0}
+                dir="ltr"
+                value={orderUnitCost}
+                onChange={(e) =>
+                  setOrderUnitCost(Number(e.target.value) || 0)
+                }
+              />
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            الإجمالي:{" "}
+            <span className="font-medium text-foreground">
+              {(
+                Math.max(1, Math.floor(Number(orderQty) || 0)) *
+                Math.max(0, Number(orderUnitCost) || 0)
+              ).toLocaleString()}{" "}
+              {sym}
+            </span>
+          </p>
+          <div className="flex gap-2">
+            <Button type="submit" className="flex-1" disabled={isOrdering}>
+              {isOrdering ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <>
+                  <MessageCircle className="ms-1 size-4" />
+                  إرسال على واتساب
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOrderOpen(false)}
             >
               إلغاء
             </Button>

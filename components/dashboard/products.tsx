@@ -29,11 +29,19 @@ import type {
   ProductUnit,
   ProductFormData,
   WarehouseShelf,
+  Supplier,
+  SupplierProductPrice,
 } from "@/types";
 import apiClient, { uploadFile } from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
 import { printProductQrLabel } from "@/lib/print-product-qr";
-import { getWarehouseShelves } from "@/lib/warehouse-api";
+import {
+  getSupplierPrices,
+  getSuppliers,
+  getWarehouseShelves,
+  resolvePreferredSupplier,
+  upsertSupplierPrice,
+} from "@/lib/warehouse-api";
 import { X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,9 +140,11 @@ function isMinMarginValid(
 
 interface ProductFormProps {
   product?: Product;
-  onSubmit: (data: ProductFormData) => void;
+  onSubmit: (data: ProductFormData, supplierId: string | null) => void;
   onCancel: () => void;
   isLoading?: boolean;
+  suppliers?: Supplier[];
+  prices?: SupplierProductPrice[];
 }
 
 function ProductForm({
@@ -142,11 +152,18 @@ function ProductForm({
   onSubmit,
   onCancel,
   isLoading,
+  suppliers = [],
+  prices = [],
 }: ProductFormProps) {
   const { t } = useTranslation();
   const initialCost = Number(product?.costPrice) || 0;
   const initialSale = Number(product?.salePrice) || 0;
   const initialMin = Number(product?.minPrice) || 0;
+  const initialSupplierId =
+    product
+      ? resolvePreferredSupplier(product.id, prices, suppliers)?.supplier.id ??
+        null
+      : null;
 
   const hasValidMinPrice =
     initialSale > initialCost &&
@@ -180,12 +197,19 @@ function ProductForm({
   });
   const [isUploading, setIsUploading] = React.useState(false);
   const [shelves, setShelves] = React.useState<WarehouseShelf[]>([]);
+  const [supplierId, setSupplierId] = React.useState<string | null>(
+    initialSupplierId,
+  );
 
   React.useEffect(() => {
     void getWarehouseShelves()
       .then(setShelves)
       .catch(() => setShelves([]));
   }, []);
+
+  React.useEffect(() => {
+    setSupplierId(initialSupplierId);
+  }, [initialSupplierId]);
 
   const profitMargin = marginFromPrices(
     formData.costPrice,
@@ -400,10 +424,13 @@ function ProductForm({
       }
     }
 
-    onSubmit({
-      ...formData,
-      minPrice: minPriceEnabled ? formData.minPrice : formData.salePrice,
-    });
+    onSubmit(
+      {
+        ...formData,
+        minPrice: minPriceEnabled ? formData.minPrice : formData.salePrice,
+      },
+      supplierId,
+    );
   };
 
   const units: ProductUnit[] = [
@@ -723,6 +750,33 @@ function ProductForm({
       </div>
 
       <div className="space-y-2">
+        <Label>المورد</Label>
+        <Select
+          value={supplierId || "none"}
+          onValueChange={(v) => setSupplierId(v === "none" ? null : v)}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="اختر المورد" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">بدون مورد</SelectItem>
+            {suppliers
+              .filter((s) => s.isActive)
+              .map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+        {suppliers.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            أضف مورداً من صفحة المشتريات أولاً
+          </p>
+        ) : null}
+      </div>
+
+      <div className="space-y-2">
         <Label>موقع التخزين (قطاع / مكان / رف)</Label>
         <Select
           value={formData.shelfId || "none"}
@@ -772,6 +826,7 @@ interface ProductCardProps {
   onDelete: (product: Product) => void;
   onPrintQr: (product: Product) => void;
   canWrite: boolean;
+  supplierName?: string | null;
 }
 
 function ProductCard({
@@ -780,6 +835,7 @@ function ProductCard({
   onDelete,
   onPrintQr,
   canWrite,
+  supplierName,
 }: ProductCardProps) {
   const { t } = useTranslation();
 
@@ -857,6 +913,12 @@ function ProductCard({
                 {product.barcode}
               </p>
             )}
+            {supplierName ? (
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                <Truck className="size-3 shrink-0" />
+                <span className="truncate">{supplierName}</span>
+              </p>
+            ) : null}
             {product.storagePath ? (
               <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                 <Warehouse className="size-3 shrink-0" />
@@ -915,6 +977,8 @@ export function ProductsPage() {
   const { hasPermission } = useAuth();
   const canWrite = hasPermission("products", "write");
   const [products, setProducts] = React.useState<Product[]>([]);
+  const [suppliers, setSuppliers] = React.useState<Supplier[]>([]);
+  const [prices, setPrices] = React.useState<SupplierProductPrice[]>([]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterStatus, setFilterStatus] = React.useState<
     "all" | "in-stock" | "low-stock" | "out-of-stock"
@@ -933,16 +997,20 @@ export function ProductsPage() {
 
   // Fetch products on mount
   React.useEffect(() => {
-    fetchProducts();
+    void fetchProducts();
   }, []);
 
   const fetchProducts = async () => {
     try {
       setIsFetching(true);
-      const response = await apiClient.get<{ data: Product[]; total: number }>(
-        "/products?take=500",
-      );
+      const [response, sups, pr] = await Promise.all([
+        apiClient.get<{ data: Product[]; total: number }>("/products?take=500"),
+        getSuppliers().catch(() => [] as Supplier[]),
+        getSupplierPrices().catch(() => [] as SupplierProductPrice[]),
+      ]);
       setProducts(extractListData(response));
+      setSuppliers(sups);
+      setPrices(pr);
     } catch (error) {
       console.error("Failed to fetch products:", error);
       toast.error(t.messages.error.general);
@@ -950,6 +1018,15 @@ export function ProductsPage() {
       setIsFetching(false);
     }
   };
+
+  const supplierNameByProductId = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of products) {
+      const resolved = resolvePreferredSupplier(p.id, prices, suppliers);
+      if (resolved) map.set(p.id, resolved.supplier.name);
+    }
+    return map;
+  }, [products, prices, suppliers]);
 
   const filteredProducts = React.useMemo(() => {
     let result = products;
@@ -1018,16 +1095,41 @@ export function ProductsPage() {
     }
   };
 
-  const handleSubmit = async (data: ProductFormData) => {
+  const handleSubmit = async (
+    data: ProductFormData,
+    supplierId: string | null,
+  ) => {
     setIsLoading(true);
     try {
-      if (editingProduct) {
-        await apiClient.patch<Product>(`/products/${editingProduct.id}`, data);
-        toast.success(t.messages.success.updated);
-      } else {
-        await apiClient.post<Product>("/products", data);
-        toast.success(t.messages.success.created);
+      const saved = editingProduct
+        ? await apiClient.patch<Product>(
+            `/products/${editingProduct.id}`,
+            data,
+          )
+        : await apiClient.post<Product>("/products", data);
+
+      if (supplierId && saved?.id) {
+        const existing = resolvePreferredSupplier(
+          saved.id,
+          prices,
+          suppliers,
+        );
+        const supplier = suppliers.find((s) => s.id === supplierId);
+        await upsertSupplierPrice({
+          supplierId,
+          productId: saved.id,
+          unitCost: Number(data.costPrice) || existing?.quote.unitCost || 0,
+          minOrderQty: existing?.quote.minOrderQty || 1,
+          leadTimeDays:
+            existing?.quote.leadTimeDays || supplier?.leadTimeDays || 3,
+        });
       }
+
+      toast.success(
+        editingProduct
+          ? t.messages.success.updated
+          : t.messages.success.created,
+      );
       await fetchProducts();
       setIsFormOpen(false);
       setEditingProduct(undefined);
@@ -1232,6 +1334,7 @@ export function ProductsPage() {
               onDelete={handleDelete}
               onPrintQr={handlePrintQr}
               canWrite={canWrite}
+              supplierName={supplierNameByProductId.get(product.id)}
             />
           ))}
         </div>
@@ -1242,6 +1345,7 @@ export function ProductsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t.products.name}</TableHead>
+                  <TableHead>المورد</TableHead>
                   <TableHead>{t.products.costPrice}</TableHead>
                   <TableHead>{t.products.salePrice}</TableHead>
                   <TableHead>{t.products.stock}</TableHead>
@@ -1258,6 +1362,9 @@ export function ProductsPage() {
                     <TableRow key={product.id}>
                       <TableCell>
                         <div className="font-medium">{product.name}</div>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {supplierNameByProductId.get(product.id) || "—"}
                       </TableCell>
                       <TableCell>
                         {Number(product.costPrice).toLocaleString()}{" "}
@@ -1340,10 +1447,13 @@ export function ProductsPage() {
         dismissible={false}
       >
         <ProductForm
+          key={editingProduct?.id || "new"}
           product={editingProduct}
           onSubmit={handleSubmit}
           onCancel={() => setIsFormOpen(false)}
           isLoading={isLoading}
+          suppliers={suppliers}
+          prices={prices}
         />
       </ResponsiveModal>
 

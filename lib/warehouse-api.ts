@@ -126,6 +126,31 @@ export async function getSupplierPrices(): Promise<SupplierProductPrice[]> {
   return Array.isArray(data) ? data : [];
 }
 
+/** Prefer cheapest quote for the product; falls back to first linked supplier. */
+export function resolvePreferredSupplier(
+  productId: string,
+  prices: SupplierProductPrice[],
+  suppliers: Supplier[],
+): { supplier: Supplier; quote: SupplierProductPrice } | null {
+  const quotes = prices.filter((p) => p.productId === productId);
+  if (quotes.length === 0) return null;
+  const sorted = [...quotes].sort((a, b) => a.unitCost - b.unitCost);
+  for (const quote of sorted) {
+    const supplier = suppliers.find((s) => s.id === quote.supplierId);
+    if (supplier) return { supplier, quote };
+  }
+  return null;
+}
+
+export function suggestedReorderQty(product: {
+  stock?: number | null;
+  minStock?: number | null;
+}): number {
+  const stock = Number(product.stock) || 0;
+  const min = Number(product.minStock) || 5;
+  return Math.max(1, min * 2 - stock);
+}
+
 export async function upsertSupplierPrice(input: {
   supplierId: string;
   productId: string;
