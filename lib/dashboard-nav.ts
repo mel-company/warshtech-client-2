@@ -37,6 +37,7 @@ import {
 export type NavGroupId =
   | "overview"
   | "workshop"
+  | "inventory"
   | "catalog"
   | "reports"
   | "administration";
@@ -60,6 +61,7 @@ export interface DashboardNavItem {
 export const NAV_GROUP_ORDER: NavGroupId[] = [
   "overview",
   "workshop",
+  "inventory",
   "catalog",
   "reports",
   "administration",
@@ -141,7 +143,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/products",
     icon: Package,
     labelKey: "products",
-    group: "catalog",
+    group: "inventory",
     isVisible: ({ hasPermission }) => hasPermission("products", "read"),
   },
   {
@@ -149,7 +151,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/warehouse",
     icon: Warehouse,
     labelKey: "warehouse",
-    group: "catalog",
+    group: "inventory",
     isVisible: ({ hasPermission }) => hasPermission("products", "read"),
   },
   {
@@ -157,7 +159,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/purchasing",
     icon: Truck,
     labelKey: "purchasing",
-    group: "catalog",
+    group: "inventory",
     isVisible: ({ hasPermission }) => hasPermission("products", "read"),
   },
   {

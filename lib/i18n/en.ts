@@ -50,6 +50,7 @@ export const en = {
   navGroups: {
     overview: "General",
     workshop: "Workshop & sales",
+    inventory: "Inventory",
     catalog: "Data",
     reports: "Reports & analytics",
     administration: "Administration",

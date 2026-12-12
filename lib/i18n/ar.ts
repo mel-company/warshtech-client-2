@@ -59,6 +59,7 @@ export const ar = {
   navGroups: {
     overview: "عام",
     workshop: "الورشة والبيع",
+    inventory: "المخزون",
     catalog: "البيانات",
     reports: "التقارير والتحليل",
     administration: "الإدارة",

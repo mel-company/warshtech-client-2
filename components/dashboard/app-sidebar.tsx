@@ -37,6 +37,7 @@ const GROUP_LABEL_KEYS: Record<
 > = {
   overview: "overview",
   workshop: "workshop",
+  inventory: "inventory",
   catalog: "catalog",
   reports: "reports",
   administration: "administration",

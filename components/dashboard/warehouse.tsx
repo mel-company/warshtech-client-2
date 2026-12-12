@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Loader2,
   MessageCircle,
+  Package,
   Plus,
   RefreshCw,
   Search,
@@ -279,6 +280,12 @@ export function WarehousePage() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => void load()}>
             <RefreshCw className="size-4" />
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/products">
+              <Package className="ms-1 size-4" />
+              المنتجات
+            </Link>
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href="/dashboard/purchasing">

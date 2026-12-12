@@ -347,6 +347,12 @@ export function PurchasingPage() {
             <RefreshCw className="size-4" />
           </Button>
           <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/products">
+              <Package className="ms-1 size-4" />
+              المنتجات
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
             <Link href="/dashboard/warehouse">
               <Warehouse className="ms-1 size-4" />
               المخزن
