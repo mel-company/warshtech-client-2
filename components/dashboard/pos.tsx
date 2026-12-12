@@ -399,12 +399,19 @@ export function PosPage() {
                       const count = line ? lineCount(line) : 0;
                       const out = maxProductCount(product) <= 0;
                       return (
-                        <div
+                        <button
                           key={product.id}
+                          type="button"
+                          disabled={out}
+                          onClick={() => {
+                            if (out) return;
+                            setProductCount(product, count + 1);
+                          }}
                           className={cn(
-                            "flex flex-col rounded-xl border p-3 text-start",
+                            "flex flex-col rounded-xl border p-3 text-start transition-all",
+                            !out && "hover:border-primary hover:shadow-md active:scale-[0.99]",
                             count > 0 && "border-primary bg-primary/5 ring-1 ring-primary/30",
-                            out && "opacity-50",
+                            out && "cursor-not-allowed opacity-50",
                           )}
                         >
                           {product.photos?.[0] ? (
@@ -439,14 +446,21 @@ export function PosPage() {
                                   ? `${count} × ${Number(product.salePrice).toLocaleString("en-US")}`
                                   : t.invoices.quantity}
                               </span>
-                              <div className="flex items-center gap-1">
+                              <div
+                                className="flex items-center gap-1"
+                                onClick={(e) => e.stopPropagation()}
+                                onPointerDown={(e) => e.stopPropagation()}
+                              >
                                 <Button
                                   type="button"
                                   variant="outline"
                                   size="icon"
                                   className="size-8"
                                   disabled={count <= 0}
-                                  onClick={() => setProductCount(product, count - 1)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setProductCount(product, count - 1);
+                                  }}
                                 >
                                   <Minus className="size-4" />
                                 </Button>
@@ -459,14 +473,17 @@ export function PosPage() {
                                   size="icon"
                                   className="size-8"
                                   disabled={count >= maxProductCount(product)}
-                                  onClick={() => setProductCount(product, count + 1)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setProductCount(product, count + 1);
+                                  }}
                                 >
                                   <Plus className="size-4" />
                                 </Button>
                               </div>
                             </div>
                           )}
-                        </div>
+                        </button>
                       );
                     })
                   : filteredServices.map((service) => {
