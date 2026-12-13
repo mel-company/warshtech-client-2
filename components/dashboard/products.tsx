@@ -28,7 +28,7 @@ import type {
   Product,
   ProductUnit,
   ProductFormData,
-  WarehouseShelf,
+  WarehouseSector,
   Supplier,
   SupplierProductPrice,
 } from "@/types";
@@ -38,7 +38,7 @@ import { printProductQrLabel } from "@/lib/print-product-qr";
 import {
   getSupplierPrices,
   getSuppliers,
-  getWarehouseShelves,
+  getStorageTree,
   resolvePreferredSupplier,
   upsertSupplierPrice,
 } from "@/lib/warehouse-api";
@@ -53,7 +53,9 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -202,20 +204,49 @@ function ProductForm({
     shelfId: product?.shelfId || null,
   });
   const [isUploading, setIsUploading] = React.useState(false);
-  const [shelves, setShelves] = React.useState<WarehouseShelf[]>([]);
+  const [storageTree, setStorageTree] = React.useState<WarehouseSector[]>([]);
   const [supplierId, setSupplierId] = React.useState<string | null>(
     initialSupplierId,
   );
 
   React.useEffect(() => {
-    void getWarehouseShelves()
-      .then(setShelves)
-      .catch(() => setShelves([]));
+    void getStorageTree()
+      .then(setStorageTree)
+      .catch(() => setStorageTree([]));
   }, []);
 
   React.useEffect(() => {
     setSupplierId(initialSupplierId);
   }, [initialSupplierId]);
+
+  const shelfOptions = React.useMemo(() => {
+    const groups: Array<{
+      key: string;
+      label: string;
+      shelves: Array<{ id: string; label: string }>;
+    }> = [];
+    for (const sector of storageTree) {
+      for (const loc of sector.locations) {
+        if (loc.shelves.length === 0) continue;
+        groups.push({
+          key: loc.id,
+          label: `${sector.name} / ${loc.name}`,
+          shelves: loc.shelves.map((shelf) => ({
+            id: shelf.id,
+            label: shelf.code
+              ? `${shelf.name} (${shelf.code})`
+              : shelf.name,
+          })),
+        });
+      }
+    }
+    return groups;
+  }, [storageTree]);
+
+  const shelvesCount = React.useMemo(
+    () => shelfOptions.reduce((n, g) => n + g.shelves.length, 0),
+    [shelfOptions],
+  );
 
   const profitMargin = marginFromPrices(
     formData.costPrice,
@@ -792,30 +823,50 @@ function ProductForm({
       </div>
 
       <div className="space-y-2">
-        <Label>موقع التخزين (قطاع / مكان / رف)</Label>
+        <Label>موقع التخزين — اختر الرف</Label>
         <Select
           value={formData.shelfId || "none"}
           onValueChange={(v) =>
             handleChange("shelfId", v === "none" ? null : v)
           }
+          onOpenChange={(open) => {
+            if (open) {
+              void getStorageTree()
+                .then(setStorageTree)
+                .catch(() => setStorageTree([]));
+            }
+          }}
         >
           <SelectTrigger className="w-full">
             <SelectValue placeholder="اختر الرف" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent position="popper" className="max-h-72">
             <SelectItem value="none">بدون موقع</SelectItem>
-            {shelves.map((shelf) => (
-              <SelectItem key={shelf.id} value={shelf.id}>
-                {shelf.path || shelf.name}
-              </SelectItem>
+            {shelfOptions.map((group) => (
+              <SelectGroup key={group.key}>
+                <SelectLabel>{group.label}</SelectLabel>
+                {group.shelves.map((shelf) => (
+                  <SelectItem key={shelf.id} value={shelf.id}>
+                    {shelf.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             ))}
           </SelectContent>
         </Select>
-        {shelves.length === 0 ? (
+        {shelvesCount === 0 ? (
           <p className="text-xs text-muted-foreground">
-            أنشئ قطاعات وأماكن ورفوف من صفحة المخزن أولاً
+            لا توجد رفوف بعد — من المخزن: قطاع ← مكان ← أضف عدة رفوف (A1, A2…)
           </p>
-        ) : null}
+        ) : shelvesCount === 1 ? (
+          <p className="text-xs text-muted-foreground">
+            عندك رف واحد فقط. لإظهار أماكن أكثر أنشئ رفوف إضافية من صفحة المخزن
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {shelvesCount} رف متاح للاختيار
+          </p>
+        )}
       </div>
 
       {/* Actions */}
