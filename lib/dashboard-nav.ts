@@ -316,13 +316,28 @@ export function canAccessPath(ctx: NavContext, pathname: string): boolean {
 export function getDefaultNavPath(ctx: NavContext): string {
   const user = ctx.user;
   if (!user) return "/user-login";
-  if (user.role === "Owner" || canAccessAdminDashboard(user)) {
-    return "/dashboard";
-  }
+
+  // المالك فقط يدخل مباشرة على لوحة إدارة الإحصائيات
+  if (user.role === "Owner") return "/dashboard";
+
+  // موظفو العمل اليومي → صفحتهم مباشرة (POS / استقبال)
+  if (canAccessPos(user)) return "/dashboard/pos";
+  if (canAccessReception(user)) return "/dashboard/reception";
+
   const items = getVisibleNavItems(ctx).filter((i) => i.id !== "dashboard");
-  if (canAccessPos(user)) {
-    const posItem = items.find((i) => i.id === "pos");
-    if (posItem) return posItem.href;
-  }
+  const workItems = items.filter(
+    (i) =>
+      i.group === "workshop" ||
+      i.group === "inventory" ||
+      i.group === "catalog",
+  );
+  if (workItems[0]) return workItems[0].href;
+
+  // صفحة اختصارات العمل (ليست إدارة المستخدمين)
+  if (canAccessWorkspaceHome(user)) return "/dashboard";
+
+  // مدراء النظام (مستخدمين/أدوار) بدون واجهة تشغيل
+  if (canAccessAdminDashboard(user)) return "/dashboard";
+
   return items[0]?.href ?? "/dashboard";
 }

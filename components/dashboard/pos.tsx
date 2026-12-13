@@ -32,6 +32,7 @@ import {
   resolveCompanyPosSale,
   type PosBuyerType,
 } from "@/lib/pos-checkout";
+import { roundIqdAtLeast } from "@/lib/iqd";
 import type {
   Company,
   InvoiceFormProduct,
@@ -415,9 +416,13 @@ export function PosPage() {
       toast.error(t.pos.completeCompany);
       return;
     }
-    if (finalPrice < minPrice) {
+    const chargedPrice = roundIqdAtLeast(finalPrice, minPrice);
+    if (chargedPrice < minPrice) {
       toast.error(t.invoices.priceBelowMin);
       return;
+    }
+    if (chargedPrice !== finalPrice) {
+      patchActive({ finalPrice: chargedPrice });
     }
 
     const checkoutSaleId = activeSaleId;
@@ -443,10 +448,10 @@ export function PosPage() {
           quantity: p.quantity,
           unitPrice: p.unitPrice,
         })),
-        finalPrice,
+        finalPrice: chargedPrice,
         notes: "notes" in resolved ? resolved.notes : undefined,
         paymentMethod: isCompanySale ? "CREDIT" : "CASH",
-        paidAmount: isCompanySale ? 0 : finalPrice,
+        paidAmount: isCompanySale ? 0 : chargedPrice,
       });
 
       await apiClient.patch(`/invoices/${created.id}/status`, {
@@ -990,14 +995,24 @@ export function PosPage() {
                 <Input
                   type="number"
                   min={minPrice}
+                  step={250}
                   value={finalPrice || ""}
                   onChange={(e) =>
                     patchActive({
                       finalPrice: parseFloat(e.target.value) || 0,
                     })
                   }
+                  onBlur={() => {
+                    const rounded = roundIqdAtLeast(finalPrice, minPrice);
+                    if (rounded !== finalPrice) {
+                      patchActive({ finalPrice: rounded });
+                    }
+                  }}
                   className="text-lg font-bold"
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  عند الخصم يُقرَّب السعر لأقرب 250 / 500 / 750 / 1000 د.ع
+                </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Button

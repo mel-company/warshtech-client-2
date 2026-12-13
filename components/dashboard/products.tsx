@@ -42,6 +42,7 @@ import {
   resolvePreferredSupplier,
   upsertSupplierPrice,
 } from "@/lib/warehouse-api";
+import { IQD_STEP, roundIqd, roundIqdDiscount } from "@/lib/iqd";
 import { X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -96,7 +97,12 @@ function minPriceFromSaleDiscount(
   if (sale <= 0) return 0;
   const profit = sale - cost;
   if (profit <= 0) return 0;
-  return Math.round(sale - profit * (discountPercentOnProfit / 100));
+  const raw = sale - profit * (discountPercentOnProfit / 100);
+  // Iraqi cash: discounted price snaps to nearest 250 / 500 / 750 / 1000
+  return roundIqdDiscount(raw, {
+    minExclusive: cost,
+    maxExclusive: sale,
+  });
 }
 
 function discountPercentOnProfit(
@@ -555,10 +561,13 @@ function ProductForm({
             id="costPrice"
             type="number"
             min={0}
-            step={1000}
+            step={250}
             value={formData.costPrice || ""}
             onChange={(e) =>
               handleCostChange(parseFloat(e.target.value) || 0)
+            }
+            onBlur={() =>
+              handleCostChange(roundIqd(Number(formData.costPrice) || 0))
             }
           />
         </div>
@@ -568,10 +577,13 @@ function ProductForm({
             id="salePrice"
             type="number"
             min={0}
-            step={1000}
+            step={250}
             value={formData.salePrice || ""}
             onChange={(e) =>
               handleSaleChange(parseFloat(e.target.value) || 0)
+            }
+            onBlur={() =>
+              handleSaleChange(roundIqd(Number(formData.salePrice) || 0))
             }
           />
         </div>
@@ -661,6 +673,9 @@ function ProductForm({
                   value={formData.minPrice || ""}
                   placeholder="—"
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  بعد الخصم يُقرَّب السعر لأقرب 250 / 500 / 750 / 1000 د.ع
+                </p>
               </div>
             </div>
           )}
@@ -1101,12 +1116,30 @@ export function ProductsPage() {
   ) => {
     setIsLoading(true);
     try {
+      const salePrice = roundIqd(Number(data.salePrice));
+      const costPrice = Number(data.costPrice) || 0;
+      let minPrice = roundIqd(Number(data.minPrice));
+      if (minPrice > 0 && salePrice > costPrice) {
+        minPrice = roundIqdDiscount(minPrice, {
+          minExclusive: costPrice,
+          maxExclusive: salePrice || minPrice + IQD_STEP,
+        });
+      }
+      if (minPrice <= 0 || minPrice >= salePrice) minPrice = salePrice;
+
+      const payload: ProductFormData = {
+        ...data,
+        salePrice,
+        minPrice,
+        costPrice,
+      };
+
       const saved = editingProduct
         ? await apiClient.patch<Product>(
             `/products/${editingProduct.id}`,
-            data,
+            payload,
           )
-        : await apiClient.post<Product>("/products", data);
+        : await apiClient.post<Product>("/products", payload);
 
       if (supplierId && saved?.id) {
         const existing = resolvePreferredSupplier(

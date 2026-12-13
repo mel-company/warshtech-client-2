@@ -635,6 +635,20 @@ export async function assignProductsToShelf(
   return row;
 }
 
+export async function unassignProductsFromShelf(
+  shelfId: string,
+  productIds: string[],
+) {
+  const row = await apiClient.post<{
+    shelfId: string;
+    unassignedCount: number;
+  }>(`/warehouse/shelves/${encodeURIComponent(shelfId)}/unassign`, {
+    productIds,
+  });
+  emitWarehouseUpdated("storage");
+  return row;
+}
+
 export async function autoPlaceProducts(input?: {
   limit?: number;
   sectorId?: string;

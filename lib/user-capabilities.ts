@@ -90,15 +90,13 @@ export function canAccessReports(user: AuthUser | null): boolean {
 export function canAccessAdminDashboard(user: AuthUser | null): boolean {
   if (!user) return false;
   if (user.role === "Owner") return true;
+  // لوحة إحصائيات الإدارة فقط لمن يدير المستخدمين/الأدوار
+  // (SETTINGS/EMPLOYEES تظهر في القائمة دون تحويل الدخول لصفحة الإدارة)
   const management = [
     "USERS_READ",
     "USERS_WRITE",
     "ROLES_READ",
     "ROLES_WRITE",
-    "EMPLOYEES_READ",
-    "EMPLOYEES_WRITE",
-    "SETTINGS_READ",
-    "SETTINGS_WRITE",
   ] as const;
   return management.some((p) => user.permissions.includes(p));
 }

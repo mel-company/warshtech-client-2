@@ -48,6 +48,7 @@ import type {
 } from "@/types";
 import apiClient from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
+import { roundIqdAtLeast } from "@/lib/iqd";
 import {
   getInvoiceBuyerKind,
   getInvoiceBuyerName,
@@ -532,10 +533,12 @@ function InvoiceForm({ onSubmit, onCancel, isLoading, invoice }: InvoiceFormProp
   };
 
   const handleSubmit = () => {
-    if (finalPrice < minPrice) {
+    const chargedPrice = roundIqdAtLeast(finalPrice, minPrice);
+    if (chargedPrice < minPrice) {
       toast.error(t.invoices.priceBelowMin);
       return;
     }
+    if (chargedPrice !== finalPrice) setFinalPrice(chargedPrice);
     onSubmit({
       customerId: resolvedCustomerId,
       carId: resolvedCarId,
@@ -545,7 +548,7 @@ function InvoiceForm({ onSubmit, onCancel, isLoading, invoice }: InvoiceFormProp
         quantity: p.quantity,
         unitPrice: p.unitPrice,
       })),
-      finalPrice,
+      finalPrice: chargedPrice,
       notes: notes.trim() || undefined,
     });
   };
@@ -886,10 +889,18 @@ function InvoiceForm({ onSubmit, onCancel, isLoading, invoice }: InvoiceFormProp
           <Label className="font-semibold">{t.invoices.finalPrice}</Label>
           <Input
             type="number"
+            step={250}
             value={finalPrice}
             onChange={(e) => setFinalPrice(Number(e.target.value))}
+            onBlur={() => {
+              const rounded = roundIqdAtLeast(finalPrice, minPrice);
+              if (rounded !== finalPrice) setFinalPrice(rounded);
+            }}
             className={cn("text-lg font-bold text-center", finalPrice < minPrice && "border-destructive")}
           />
+          <p className="text-[11px] text-muted-foreground text-center">
+            عند الخصم يُقرَّب السعر لأقرب 250 / 500 / 750 / 1000 د.ع
+          </p>
           {finalPrice < minPrice && (
             <p className="text-xs text-destructive">{t.invoices.priceBelowMin}</p>
           )}

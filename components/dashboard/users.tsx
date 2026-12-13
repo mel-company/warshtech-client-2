@@ -347,6 +347,14 @@ function UserForm({
       toast.error("كلمة المرور مطلوبة للمستخدمين الجدد");
       return;
     }
+    if (trimmedPassword && trimmedPassword.length < 6) {
+      toast.error("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+      return;
+    }
+    if (!formData.roleId) {
+      toast.error("يجب اختيار دور للمستخدم حتى تظهر له صفحاته بعد الدخول");
+      return;
+    }
 
     const payload: UserFormData = {
       name: trimmedName,
@@ -421,11 +429,15 @@ function UserForm({
               placeholder={
                 user
                   ? "اتركه فارغاً للحفاظ على كلمة المرور الحالية"
-                  : "كلمة المرور لتسجيل الدخول"
+                  : "كلمة المرور لتسجيل الدخول (6 أحرف على الأقل)"
               }
+              minLength={user ? undefined : 6}
               className="pl-10 text-left"
               dir="ltr"
             />
+            <p className="text-[11px] text-muted-foreground">
+              كلمة المرور 6 أحرف أو أكثر — نفس شرط تسجيل الدخول
+            </p>
             <Button
               type="button"
               variant="ghost"
@@ -895,6 +907,10 @@ export function UsersPage() {
       toast.error("أدخل كلمة المرور الجديدة");
       return;
     }
+    if (trimmed.length < 6) {
+      toast.error("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+      return;
+    }
 
     setIsResettingPassword(true);
     try {
@@ -1278,7 +1294,8 @@ export function UsersPage() {
                   type={showNewPassword ? "text" : "password"}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="أدخل كلمة المرور الجديدة"
+                  placeholder="6 أحرف على الأقل"
+                  minLength={6}
                   className="pl-10 text-left"
                   dir="ltr"
                   autoFocus

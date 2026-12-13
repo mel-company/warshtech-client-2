@@ -20,6 +20,7 @@ import {
   canAccessReception,
   canAccessActiveService,
   canAccessStaffPath,
+  getPostLoginPath,
   getStaffPaths,
 } from "@/lib/user-capabilities";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ export function StaffLayout({ children }: { children: React.ReactNode }) {
       return;
     }
     if (!canAccessStaff(user)) {
-      router.replace("/dashboard");
+      router.replace(getPostLoginPath(user));
       return;
     }
     if (!canAccessStaffPath(user, pathname)) {
