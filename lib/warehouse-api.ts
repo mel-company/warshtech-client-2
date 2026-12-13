@@ -668,7 +668,10 @@ export async function autoPlaceProducts(input?: {
 }
 
 export async function ensureWarehouseCodes() {
-  const row = await apiClient.post<{ ok: boolean }>("/warehouse/ensure-codes", {});
+  const row = await apiClient.post<{ ok: boolean; shelvesCreated?: number }>(
+    "/warehouse/ensure-codes",
+    {},
+  );
   emitWarehouseUpdated("storage");
   return row;
 }

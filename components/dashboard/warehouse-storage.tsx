@@ -175,7 +175,7 @@ export function WarehouseStoragePanel({ canWrite }: { canWrite: boolean }) {
           name: name.trim(),
           code: code.trim() || undefined,
         });
-        toast.success("تم إنشاء مكان التخزين");
+        toast.success("تم إنشاء المكان مع رف افتراضي");
         setExpandedSectors((prev) => new Set(prev).add(parentSectorId));
       } else if (modal === "shelf") {
         if (!parentLocationId) throw new Error("اختر المكان");
@@ -332,8 +332,13 @@ export function WarehouseStoragePanel({ canWrite }: { canWrite: boolean }) {
   const onEnsureCodes = async () => {
     setSaving(true);
     try {
-      await ensureWarehouseCodes();
-      toast.success("تم إكمال رموز القطاعات والأماكن والرفوف");
+      const result = await ensureWarehouseCodes();
+      const added = result.shelvesCreated ?? 0;
+      toast.success(
+        added > 0
+          ? `تم إكمال الرموز وإنشاء ${added} رف افتراضي للأماكن الفارغة`
+          : "تم إكمال رموز القطاعات والأماكن والرفوف",
+      );
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "فشل إكمال الرموز");
@@ -394,13 +399,14 @@ export function WarehouseStoragePanel({ canWrite }: { canWrite: boolean }) {
               variant="outline"
               disabled={saving || tree.length === 0}
               onClick={() => void onEnsureCodes()}
+              title="يكمل الرموز وينشئ رف لكل مكان فاضي"
             >
               {saving ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
                 <Sparkles className="size-4" />
               )}
-              إكمال الرموز
+              إكمال الرموز والرفوف
             </Button>
             <Button size="sm" onClick={() => openCreate("sector")}>
               <Plus className="size-4" />
@@ -609,9 +615,25 @@ export function WarehouseStoragePanel({ canWrite }: { canWrite: boolean }) {
                             {locOpen ? (
                               <div className="space-y-1 border-t px-3 py-2">
                                 {loc.shelves.length === 0 ? (
-                                  <p className="py-2 text-center text-xs text-muted-foreground">
-                                    لا رفوف — أضف رف مثل A-01
-                                  </p>
+                                  <div className="space-y-2 py-3 text-center">
+                                    <p className="text-xs text-amber-600">
+                                      هذا المكان بلا رف — لن يظهر في قائمة المنتجات
+                                    </p>
+                                    {canWrite ? (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                          openCreate("shelf", {
+                                            locationId: loc.id,
+                                          })
+                                        }
+                                      >
+                                        <Plus className="size-3.5" />
+                                        أضف رف الآن
+                                      </Button>
+                                    ) : null}
+                                  </div>
                                 ) : (
                                   loc.shelves.map((shelf, shelfIndex) => (
                                     <div
