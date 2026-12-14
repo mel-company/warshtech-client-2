@@ -14,6 +14,7 @@ import {
   Warehouse,
   CheckCircle,
   ClipboardList,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,8 +24,12 @@ import apiClient from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
 import { resolveCustomerAndCar } from "@/lib/checkout";
 import {
+  fetchAssignableEmployees,
+  fetchEmployeeCarProductivity,
   runIntakeLookup,
   updateInvoiceStatus,
+  type AssignableEmployee,
+  type EmployeeCarProductivity,
   type IntakeLookupResponse,
 } from "@/lib/reception-api";
 import {
@@ -49,6 +54,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/lib/auth";
 import {
   IraqiPlateInput,
@@ -123,6 +135,10 @@ export function ReceptionPage() {
   >([]);
   const [finalPrice, setFinalPrice] = React.useState(0);
   const [notes, setNotes] = React.useState("");
+  const [assignedEmployeeId, setAssignedEmployeeId] = React.useState("");
+  const [employees, setEmployees] = React.useState<AssignableEmployee[]>([]);
+  const [productivity, setProductivity] =
+    React.useState<EmployeeCarProductivity | null>(null);
 
   const [isLookingUp, setIsLookingUp] = React.useState(false);
   const [isSearchingIntake, setIsSearchingIntake] = React.useState(false);
@@ -130,17 +146,29 @@ export function ReceptionPage() {
   const [isSaving, setIsSaving] = React.useState(false);
   const [intakeDone, setIntakeDone] = React.useState(false);
 
+  const refreshProductivity = React.useCallback(async () => {
+    try {
+      const data = await fetchEmployeeCarProductivity();
+      setProductivity(data);
+    } catch {
+      // optional panel — ignore if permission missing
+    }
+  }, []);
+
   React.useEffect(() => {
     const load = async () => {
       try {
-        const [productsRes, servicesRes] = await Promise.all([
+        const [productsRes, servicesRes, staff] = await Promise.all([
           apiClient.get<{ data: Product[] }>("/products?take=500"),
           apiClient.get<{ data: Service[] }>("/services?take=500"),
+          fetchAssignableEmployees().catch(() => [] as AssignableEmployee[]),
         ]);
         setProducts(extractListData(productsRes));
         setServices(
           extractListData(servicesRes).filter((s) => s.isActive !== false),
         );
+        setEmployees(staff);
+        await refreshProductivity();
       } catch {
         toast.error(t.messages.error.fetchFailed);
       } finally {
@@ -148,7 +176,7 @@ export function ReceptionPage() {
       }
     };
     void load();
-  }, [t.messages.error.fetchFailed]);
+  }, [t.messages.error.fetchFailed, refreshProductivity]);
 
   const totalServices = selectedServices.reduce((s, x) => s + x.price, 0);
   const totalProducts = selectedProducts.reduce((s, x) => s + x.unitPrice, 0);
@@ -204,6 +232,11 @@ export function ReceptionPage() {
         setSelectedProducts(cart.products);
         setFinalPrice(Number(data.openInvoice.finalPrice));
         setNotes(data.openInvoice.notes || "");
+        setAssignedEmployeeId(
+          data.openInvoice.assignedEmployeeId ||
+            data.openInvoice.assignedEmployee?.id ||
+            "",
+        );
         setIntakeDone(true);
         if (!options?.silent) {
           toast.message(t.reception.openJobLoaded);
@@ -377,11 +410,16 @@ export function ReceptionPage() {
     })),
     finalPrice,
     notes: notes.trim() || undefined,
+    assignedEmployeeId: assignedEmployeeId || undefined,
   });
 
   const ensureInvoice = async (): Promise<Invoice | null> => {
     if (selectedServices.length === 0 && selectedProducts.length === 0) {
       toast.error(t.reception.needItems);
+      return null;
+    }
+    if (!assignedEmployeeId) {
+      toast.error(t.reception.employeeRequired);
       return null;
     }
     if (finalPrice < minPrice) {
@@ -439,6 +477,7 @@ export function ReceptionPage() {
       }
       setOpenInvoice({ ...inv, status: "PENDING" });
       toast.success(t.reception.registered);
+      await refreshProductivity();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t.messages.error.general,
@@ -456,6 +495,7 @@ export function ReceptionPage() {
       const updated = await updateInvoiceStatus(inv.id, "IN_SERVICE");
       setOpenInvoice(updated);
       toast.success(t.reception.sentToWarehouse);
+      await refreshProductivity();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t.messages.error.general,
@@ -474,6 +514,7 @@ export function ReceptionPage() {
       await updateInvoiceStatus(inv.id, "COMPLETED", km);
       toast.success(t.reception.completed);
       resetForm();
+      await refreshProductivity();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t.messages.error.general,
@@ -500,6 +541,7 @@ export function ReceptionPage() {
     setSelectedServices([]);
     setSelectedProducts([]);
     setNotes("");
+    setAssignedEmployeeId("");
     setIntakeDone(false);
   };
 
@@ -517,7 +559,69 @@ export function ReceptionPage() {
       : true,
   );
 
+  const selectedEmployeeStats = productivity?.employees.find(
+    (e) => e.id === assignedEmployeeId,
+  );
+
   return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Users className="size-5 text-primary" />
+            {t.reception.productivityTitle}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {!productivity || productivity.employees.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t.reception.productivityEmpty}
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-sm">
+                <thead>
+                  <tr className="border-b text-muted-foreground">
+                    <th className="py-2 text-start font-medium">الموظف</th>
+                    <th className="py-2 text-center font-medium">
+                      {t.reception.carsToday}
+                    </th>
+                    <th className="py-2 text-center font-medium">
+                      {t.reception.carsWeek}
+                    </th>
+                    <th className="py-2 text-center font-medium">
+                      {t.reception.carsMonth}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {productivity.employees.map((emp) => (
+                    <tr
+                      key={emp.id}
+                      className={cn(
+                        "border-b last:border-0",
+                        emp.id === assignedEmployeeId && "bg-primary/5",
+                      )}
+                    >
+                      <td className="py-2 font-medium">{emp.name}</td>
+                      <td className="py-2 text-center tabular-nums">
+                        {emp.carsToday}
+                      </td>
+                      <td className="py-2 text-center tabular-nums">
+                        {emp.carsWeek}
+                      </td>
+                      <td className="py-2 text-center tabular-nums">
+                        {emp.carsMonth}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
     <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
       {/* Intake + history */}
       <div className="space-y-4">
@@ -799,6 +903,57 @@ export function ReceptionPage() {
             </div>
           </div>
 
+          <div className="space-y-2 rounded-lg border p-3">
+            <Label>{t.reception.employeeLabel}</Label>
+            <Select
+              value={assignedEmployeeId || "none"}
+              onValueChange={(v) =>
+                setAssignedEmployeeId(v === "none" ? "" : v)
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={t.reception.employeeLabel} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">—</SelectItem>
+                {employees.map((emp) => (
+                  <SelectItem key={emp.id} value={emp.id}>
+                    {emp.name}
+                    {emp.position ? ` · ${emp.position}` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {t.reception.employeeHint}
+            </p>
+            {employees.length === 0 ? (
+              <p className="text-xs text-amber-600">{t.reception.employeeNone}</p>
+            ) : null}
+            {selectedEmployeeStats ? (
+              <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+                <div className="rounded-md bg-muted/50 p-2">
+                  <p className="text-muted-foreground">{t.reception.carsToday}</p>
+                  <p className="text-lg font-bold tabular-nums">
+                    {selectedEmployeeStats.carsToday}
+                  </p>
+                </div>
+                <div className="rounded-md bg-muted/50 p-2">
+                  <p className="text-muted-foreground">{t.reception.carsWeek}</p>
+                  <p className="text-lg font-bold tabular-nums">
+                    {selectedEmployeeStats.carsWeek}
+                  </p>
+                </div>
+                <div className="rounded-md bg-muted/50 p-2">
+                  <p className="text-muted-foreground">{t.reception.carsMonth}</p>
+                  <p className="text-lg font-bold tabular-nums">
+                    {selectedEmployeeStats.carsMonth}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <div className="grid gap-2 sm:grid-cols-3">
             <Button
               variant="outline"
@@ -826,6 +981,7 @@ export function ReceptionPage() {
           </div>
         </CardContent>
       </Card>
+    </div>
     </div>
   );
 }

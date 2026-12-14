@@ -376,6 +376,7 @@ export interface Invoice {
   customerId?: string | null
   carId?: string | null
   companyId?: string | null
+  assignedEmployeeId?: string | null
   totalPrice: number
   minPrice: number
   finalPrice: number
@@ -401,6 +402,11 @@ export interface Invoice {
     number: string
     model: string
     color: string
+  } | null
+  assignedEmployee?: {
+    id: string
+    name: string
+    position: string
   } | null
   products: InvoiceProduct[]
   services: InvoiceService[]

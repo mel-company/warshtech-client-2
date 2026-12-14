@@ -30,6 +30,46 @@ import {
 } from "@/lib/iraqi-plates";
 import type { Car, Customer, Invoice } from "@/types";
 
+export type AssignableEmployee = {
+  id: string;
+  name: string;
+  position: string;
+  phone?: string;
+};
+
+export type EmployeeCarProductivity = {
+  periodStarts: { day: string; week: string; month: string };
+  employees: Array<{
+    id: string;
+    name: string;
+    position: string;
+    carsToday: number;
+    carsWeek: number;
+    carsMonth: number;
+  }>;
+};
+
+export async function fetchAssignableEmployees(
+  position?: string,
+): Promise<AssignableEmployee[]> {
+  const q = position ? `?position=${encodeURIComponent(position)}` : "";
+  const data = await apiClient.get<AssignableEmployee[]>(
+    `/employees/assignable${q}`,
+  );
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchEmployeeCarProductivity(
+  employeeId?: string,
+): Promise<EmployeeCarProductivity> {
+  const q = employeeId
+    ? `?employeeId=${encodeURIComponent(employeeId)}`
+    : "";
+  return apiClient.get<EmployeeCarProductivity>(
+    `/employees/productivity/cars${q}`,
+  );
+}
+
 export interface IntakeLookupResponse {
   customer: (Customer & { cars?: Car[] }) | null;
   matchedCar: Car | null;
