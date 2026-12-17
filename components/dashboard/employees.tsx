@@ -351,7 +351,7 @@ function EmployeeRow({
       <TableCell className="hidden sm:table-cell">
         <div className="flex items-center gap-1">
           <Banknote className="size-4 text-muted-foreground" />
-          <span>{employee.salary.toLocaleString()}</span>
+          <span>{Number(employee.salary).toLocaleString()}</span>
           <span className="text-xs text-muted-foreground">
             {t.currency.symbol}
           </span>
@@ -465,7 +465,7 @@ export function EmployeesPage() {
     const active = employees.filter((e) => e.isActive).length;
     const totalSalaries = employees
       .filter((e) => e.isActive)
-      .reduce((acc, e) => acc + e.salary, 0);
+      .reduce((acc, e) => acc + (Number(e.salary) || 0), 0);
     return { total: employees.length, active, totalSalaries };
   }, [employees]);
 
@@ -478,6 +478,7 @@ export function EmployeesPage() {
       setEmployees(
         (response.data || []).map((e) => ({
           ...e,
+          salary: Number(e.salary) || 0,
           hireDate: new Date(e.hireDate),
           createdAt: new Date(e.createdAt),
           updatedAt: new Date(e.updatedAt),

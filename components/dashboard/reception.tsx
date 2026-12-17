@@ -582,7 +582,9 @@ export function ReceptionPage() {
               <table className="w-full min-w-[420px] text-sm">
                 <thead>
                   <tr className="border-b text-muted-foreground">
-                    <th className="py-2 text-start font-medium">الموظف</th>
+                    <th className="py-2 text-start font-medium">
+                      {t.reception.employeeLabel}
+                    </th>
                     <th className="py-2 text-center font-medium">
                       {t.reception.carsToday}
                     </th>
