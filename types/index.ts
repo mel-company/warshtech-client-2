@@ -122,6 +122,7 @@ export interface Service {
 export type EmployeePosition =
   | 'manager'
   | 'technician'
+  | 'worker'
   | 'receptionist'
   | 'accountant'
   | 'cleaner'

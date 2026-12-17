@@ -119,6 +119,7 @@ function EmployeeForm({
   const positions: EmployeePosition[] = [
     "manager",
     "technician",
+    "worker",
     "receptionist",
     "accountant",
     "cleaner",
@@ -304,6 +305,8 @@ function EmployeeRow({
       case "manager":
         return "bg-chart-1/10 text-chart-1 border-chart-1/20";
       case "technician":
+        return "bg-chart-2/10 text-chart-2 border-chart-2/20";
+      case "worker":
         return "bg-chart-2/10 text-chart-2 border-chart-2/20";
       case "receptionist":
         return "bg-chart-3/10 text-chart-3 border-chart-3/20";
@@ -587,6 +590,7 @@ export function EmployeesPage() {
   const positions: EmployeePosition[] = [
     "manager",
     "technician",
+    "worker",
     "receptionist",
     "accountant",
     "cleaner",
@@ -599,7 +603,7 @@ export function EmployeesPage() {
         <div>
           <h2 className="text-2xl font-bold">{t.employees.title}</h2>
           <p className="text-muted-foreground">
-            إدارة بيانات الموظفين والرواتب
+            الفنيون والعمال وموظفو الورشة (ليسوا حسابات دخول للنظام)
           </p>
         </div>
         <div className="flex gap-2">
