@@ -50,6 +50,7 @@ export const ar = {
     maintenance: "مواعيد الصيانة",
     reception: "الاستقبال",
     reports: "التقارير",
+    cashClose: "إغلاق اليوم",
     detailedReports: "التقارير التفصيلية",
     settings: "الإعدادات",
     branches: "إدارة الفروع",
@@ -611,7 +612,9 @@ export const ar = {
     needPhoneAndPlate: "أدخل رقم الهاتف ورقم اللوحة",
     optional: "اختياري",
     optionalCustomerHint:
-      "الاسم والهاتف اختياريان. إذا نقصا، الكاشير يكملهما عند الحساب.",
+      "الاسم والهاتف اختياريان عند التسجيل. إنهاء الخدمة يحتاج كل المعلومات كاملة.",
+    finishNeedsFullInfo:
+      "لا يمكن إنهاء الخدمة قبل إدخال اسم الزبون ورقم هاتفه وباقي المعلومات",
     plateRequired: "أدخل رقم لوحة السيارة",
     carTab: "سيارة {n}",
     newCarTab: "سيارة {n} — جاهزة",
@@ -620,7 +623,7 @@ export const ar = {
     openCars: "سيارات قيد العمل",
     missingCustomerBadge: "بيانات ناقصة",
     completedNeedCashier:
-      "انتهت الخدمة — الكاشير يكمل اسم الزبون ورقمه عند الحساب",
+      "أكمل اسم الزبون ورقم هاتفه قبل إنهاء الخدمة",
     history: "الفواتير السابقة",
     noHistory: "لا توجد فواتير سابقة",
     openJobLoaded: "تم تحميل أمر الخدمة المفتوح",
@@ -661,6 +664,8 @@ export const ar = {
     services: "الخدمات",
     productsCount: "{count} منتج",
     markDone: "إنهاء الخدمة",
+    finishNeedsFullInfo:
+      "لا يمكن إنهاء الخدمة قبل اكتمال اسم الزبون ورقم هاتفه",
     completed: "تم إنهاء الخدمة بنجاح",
     confirmTitle: "إنهاء الخدمة؟",
     confirmDescription:
@@ -1100,6 +1105,32 @@ export const ar = {
       ar: "العربية",
       en: "English",
     },
+  },
+
+  cashClose: {
+    title: "إغلاق النظام — نهاية اليوم",
+    subtitle: "دخل الكاشير اليوم: النقد، بطاقة كي، التحويل، وحساب الشركات",
+    date: "التاريخ",
+    cash: "نقد داخل الصندوق",
+    card: "بطاقة كي / أونلاين",
+    transfer: "تحويل",
+    totalIn: "إجمالي المحصّل",
+    companyCredit: "فواتير شركات اليوم (آجل)",
+    unpaidOpen: "مبالغ غير مسددة حالياً",
+    completedToday: "خدمات مكتملة اليوم",
+    drawer: "جرد الصندوق",
+    expectedCash: "النقد المتوقع في الصندوق",
+    countedCash: "النقد المعدود فعلياً",
+    notes: "ملاحظة",
+    diff: "الفرق",
+    closeDay: "إغلاق اليوم",
+    closed: "تم إغلاق اليوم",
+    alreadyClosed: "هذا اليوم مغلق. الأرقام أدناه محفوظة من وقت الإغلاق.",
+    countedRequired: "أدخل مبلغ النقد الموجود في الصندوق",
+    payments: "تحصيلات اليوم",
+    noPayments: "لا توجد تحصيلات في هذا اليوم",
+    fromPos: "نقطة البيع",
+    fromWorkshop: "ورشة",
   },
 };
 

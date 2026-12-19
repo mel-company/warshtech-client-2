@@ -772,19 +772,25 @@ export function ReceptionPage() {
   };
 
   const handleComplete = async () => {
+    if (
+      isPlaceholderCustomerName(custName) ||
+      !custPhone.trim() ||
+      isIntakePlaceholderPhone(custPhone)
+    ) {
+      toast.error(t.reception.finishNeedsFullInfo);
+      return;
+    }
     setIsSaving(true);
     try {
       const inv = await ensureInvoice();
       if (!inv) return;
+      if (invoiceNeedsCustomerInfo(inv)) {
+        toast.error(t.reception.finishNeedsFullInfo);
+        return;
+      }
       const km = parseMileageInput();
       await updateInvoiceStatus(inv.id, "COMPLETED", km);
-      toast.success(
-        invoiceNeedsCustomerInfo(inv) ||
-          !custName.trim() ||
-          !custPhone.trim()
-          ? t.reception.completedNeedCashier
-          : t.reception.completed,
-      );
+      toast.success(t.reception.completed);
       closeJob(activeJobId);
       await refreshProductivity();
       await refreshWorkshopQueue();

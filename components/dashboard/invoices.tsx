@@ -1537,12 +1537,18 @@ export function InvoicesPage() {
   };
 
   const handleStatusChange = async (invoice: Invoice, status: string) => {
+    if (status === "COMPLETED" && invoiceNeedsCustomerInfo(invoice)) {
+      toast.error(t.invoices.missingCustomerHint);
+      return;
+    }
     try {
       await apiClient.patch(`/invoices/${invoice.id}/status`, { status });
       toast.success(t.messages.success.updated);
       await fetchInvoices();
-    } catch {
-      toast.error(t.messages.error.general);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t.messages.error.general,
+      );
     }
   };
 

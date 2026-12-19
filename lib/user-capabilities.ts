@@ -22,7 +22,18 @@ export const STAFF_PATH_PREFIXES = [
   "/dashboard/reception",
   "/dashboard/pos",
   "/dashboard/active-service",
+  "/dashboard/cash-close",
 ] as const;
+
+export function canAccessCashClose(user: AuthUser | null): boolean {
+  if (!user) return false;
+  if (user.role === "Owner") return true;
+  return (
+    canAccessPos(user) ||
+    hasPerm(user, "INVOICES_READ") ||
+    hasPerm(user, "INVOICES_WRITE")
+  );
+}
 
 export function hasPerm(user: AuthUser | null, perm: string): boolean {
   if (!user) return false;
@@ -78,6 +89,7 @@ export function getStaffPaths(user: AuthUser | null): string[] {
   if (canAccessReception(user)) paths.push("/dashboard/reception");
   if (canAccessPos(user)) paths.push("/dashboard/pos");
   if (canAccessActiveService(user)) paths.push("/dashboard/active-service");
+  if (canAccessCashClose(user)) paths.push("/dashboard/cash-close");
   return paths;
 }
 
@@ -147,6 +159,9 @@ export function canAccessStaffPath(
   if (pathname.startsWith("/dashboard/pos")) return canAccessPos(user);
   if (pathname.startsWith("/dashboard/active-service")) {
     return canAccessActiveService(user);
+  }
+  if (pathname.startsWith("/dashboard/cash-close")) {
+    return canAccessCashClose(user);
   }
   return false;
 }

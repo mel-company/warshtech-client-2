@@ -120,6 +120,11 @@ export function ActiveServicePage() {
 
   const handleComplete = async (invoice: Invoice) => {
     if (!canWrite) return;
+    if (invoiceNeedsCustomerInfo(invoice)) {
+      toast.error(t.activeService.finishNeedsFullInfo);
+      setConfirmInvoice(null);
+      return;
+    }
     setCompletingId(invoice.id);
     try {
       const mileage = completeMileage.trim()
@@ -280,7 +285,13 @@ export function ActiveServicePage() {
                   {canWrite && (
                     <Button
                       size="sm"
-                      onClick={() => setConfirmInvoice(invoice)}
+                      onClick={() => {
+                        if (invoiceNeedsCustomerInfo(invoice)) {
+                          toast.error(t.activeService.finishNeedsFullInfo);
+                          return;
+                        }
+                        setConfirmInvoice(invoice);
+                      }}
                       disabled={completingId === invoice.id}
                     >
                       {completingId === invoice.id ? (

@@ -10,6 +10,7 @@ import {
   ShoppingCart,
   ClipboardList,
   UserRound,
+  Wallet,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -19,6 +20,7 @@ import {
   canAccessPos,
   canAccessReception,
   canAccessActiveService,
+  canAccessCashClose,
   canAccessStaffPath,
   getPostLoginPath,
   getStaffPaths,
@@ -97,6 +99,7 @@ export function StaffLayout({ children }: { children: React.ReactNode }) {
   const showReception = canAccessReception(user);
   const showPos = canAccessPos(user);
   const showActive = canAccessActiveService(user);
+  const showCashClose = canAccessCashClose(user);
 
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-primary/5 via-background to-background">
@@ -159,6 +162,23 @@ export function StaffLayout({ children }: { children: React.ReactNode }) {
                 <Link href="/dashboard/active-service">
                   <ClipboardList className="size-4" />
                   <span className="hidden sm:inline">{t.nav.activeService}</span>
+                </Link>
+              </Button>
+            )}
+            {showCashClose && (
+              <Button
+                variant={
+                  pathname.startsWith("/dashboard/cash-close")
+                    ? "secondary"
+                    : "ghost"
+                }
+                size="sm"
+                className="h-8 gap-1.5 px-2.5"
+                asChild
+              >
+                <Link href="/dashboard/cash-close">
+                  <Wallet className="size-4" />
+                  <span className="hidden sm:inline">{t.nav.cashClose}</span>
                 </Link>
               </Button>
             )}

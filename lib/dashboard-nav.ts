@@ -17,6 +17,7 @@ import {
   GitBranch,
   BarChart3,
   CalendarClock,
+  Wallet,
 } from "lucide-react";
 import type { AuthUser } from "@/types";
 import { canManageCompanies } from "@/lib/companies-access";
@@ -27,6 +28,7 @@ import {
   canAccessAdminDashboard,
   canAccessWorkspaceHome,
   canAccessReports,
+  canAccessCashClose,
 } from "@/lib/user-capabilities";
 import { hasPosNavAccess, hasPosSellAccess } from "@/lib/pos-permissions";
 import {
@@ -121,6 +123,14 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     labelKey: "invoices",
     group: "workshop",
     isVisible: ({ hasPermission }) => hasPermission("invoices", "read"),
+  },
+  {
+    id: "cash-close",
+    href: "/dashboard/cash-close",
+    icon: Wallet,
+    labelKey: "cashClose",
+    group: "workshop",
+    isVisible: ({ user }) => canAccessCashClose(user),
   },
   {
     id: "customers",

@@ -41,6 +41,7 @@ export const en = {
     maintenance: "Maintenance Schedule",
     reception: "Reception",
     reports: "Reports",
+    cashClose: "Day close",
     detailedReports: "Detailed reports",
     settings: "Settings",
     branches: "Branch management",
@@ -571,7 +572,9 @@ export const en = {
     needPhoneAndPlate: "Enter phone and plate number",
     optional: "optional",
     optionalCustomerHint:
-      "Name and phone are optional. If missing, the cashier completes them at checkout.",
+      "Name and phone are optional at registration. Finishing service requires complete information.",
+    finishNeedsFullInfo:
+      "Cannot finish service until customer name, phone, and remaining details are complete",
     plateRequired: "Enter the vehicle plate number",
     carTab: "Car {n}",
     newCarTab: "Car {n} — ready",
@@ -580,7 +583,7 @@ export const en = {
     openCars: "Cars in progress",
     missingCustomerBadge: "Missing info",
     completedNeedCashier:
-      "Service finished — cashier completes customer name and phone at checkout",
+      "Complete customer name and phone before finishing service",
     history: "Previous invoices",
     noHistory: "No previous invoices",
     openJobLoaded: "Open service order loaded",
@@ -621,6 +624,8 @@ export const en = {
     services: "Services",
     productsCount: "{count} product(s)",
     markDone: "Finish service",
+    finishNeedsFullInfo:
+      "Cannot finish service until customer name and phone are complete",
     completed: "Service marked as completed",
     confirmTitle: "Finish service?",
     confirmDescription:
@@ -1015,6 +1020,32 @@ export const en = {
       ar: "العربية",
       en: "English",
     },
+  },
+
+  cashClose: {
+    title: "End of day close",
+    subtitle: "Cashier income today: cash, Qi card, transfer, and company accounts",
+    date: "Date",
+    cash: "Cash in drawer",
+    card: "Qi card / online",
+    transfer: "Transfer",
+    totalIn: "Total collected",
+    companyCredit: "Company invoices today (on account)",
+    unpaidOpen: "Currently unpaid",
+    completedToday: "Services completed today",
+    drawer: "Cash drawer count",
+    expectedCash: "Expected cash in drawer",
+    countedCash: "Counted cash",
+    notes: "Note",
+    diff: "Difference",
+    closeDay: "Close the day",
+    closed: "Day closed",
+    alreadyClosed: "This day is already closed. Figures below were saved at close.",
+    countedRequired: "Enter the cash counted in the drawer",
+    payments: "Today's collections",
+    noPayments: "No collections on this day",
+    fromPos: "POS",
+    fromWorkshop: "Workshop",
   },
 };
 
