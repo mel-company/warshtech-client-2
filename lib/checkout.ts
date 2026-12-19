@@ -1,5 +1,9 @@
 import apiClient from "@/lib/api";
 import { normalizeIraqiPlate } from "@/lib/iraqi-plates";
+import {
+  INTAKE_PLACEHOLDER_NAME,
+  newIntakePlaceholderPhone,
+} from "@/lib/intake-customer";
 import type { Car, Customer } from "@/types";
 
 function plateForApi(raw: string): string {
@@ -39,8 +43,8 @@ export async function resolveCustomerAndCar(
     customerId = customer.matchedCustomer.id;
   } else {
     const newCustomer = await apiClient.post<Customer>("/customers", {
-      name: customer.name.trim(),
-      phone: customer.phone.trim(),
+      name: customer.name.trim() || INTAKE_PLACEHOLDER_NAME,
+      phone: customer.phone.trim() || newIntakePlaceholderPhone(),
     });
     customerId = newCustomer.id;
   }
@@ -60,10 +64,10 @@ export async function resolveCustomerAndCar(
     carId = car.matchedCar.id;
   } else {
     const newCar = await apiClient.post<Car>(`/customers/${customerId}/cars`, {
-      name: car.name.trim(),
+      name: car.name.trim() || "—",
       number: plateForApi(car.number),
-      model: car.model.trim(),
-      color: car.color.trim(),
+      model: car.model.trim() || "—",
+      color: car.color.trim() || "—",
     });
     carId = newCar.id;
   }

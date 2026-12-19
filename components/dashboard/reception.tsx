@@ -15,6 +15,8 @@ import {
   CheckCircle,
   ClipboardList,
   Users,
+  Plus,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,10 +30,17 @@ import {
   fetchEmployeeCarProductivity,
   runIntakeLookup,
   updateInvoiceStatus,
+  fetchActiveInvoices,
   type AssignableEmployee,
   type EmployeeCarProductivity,
   type IntakeLookupResponse,
 } from "@/lib/reception-api";
+import {
+  INTAKE_PLACEHOLDER_NAME,
+  invoiceNeedsCustomerInfo,
+  isIntakePlaceholderPhone,
+  isPlaceholderCustomerName,
+} from "@/lib/intake-customer";
 import {
   fetchVehicleMaintenance,
   updateMaintenanceRules,
@@ -67,6 +76,63 @@ import {
   IraqiPlateText,
 } from "@/components/cars/iraqi-plate-input";
 import { isIraqCountry } from "@/lib/iraqi-plates";
+
+type ReceptionJobMeta = { id: string; number: number };
+
+type ReceptionDraft = {
+  custPhone: string;
+  custName: string;
+  matchedCustomer: Customer | null;
+  carNumber: string;
+  carName: string;
+  carModel: string;
+  carColor: string;
+  mileage: string;
+  previousMileage: number | null;
+  matchedCar: CarType | null;
+  customerCars: CarType[];
+  pastInvoices: Invoice[];
+  openInvoice: Invoice | null;
+  selectedServices: InvoiceFormService[];
+  selectedProducts: InvoiceFormProduct[];
+  finalPrice: number;
+  notes: string;
+  assignedEmployeeId: string;
+};
+
+function newReceptionJobId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function emptyReceptionDraft(): ReceptionDraft {
+  return {
+    custPhone: "",
+    custName: "",
+    matchedCustomer: null,
+    carNumber: "",
+    carName: "",
+    carModel: "",
+    carColor: "",
+    mileage: "",
+    previousMileage: null,
+    matchedCar: null,
+    customerCars: [],
+    pastInvoices: [],
+    openInvoice: null,
+    selectedServices: [],
+    selectedProducts: [],
+    finalPrice: 0,
+    notes: "",
+    assignedEmployeeId: "",
+  };
+}
+
+function phoneKey(phone: string) {
+  return phone.replace(/\D/g, "").slice(-10);
+}
 
 function invoiceToCart(invoice: Invoice): {
   services: InvoiceFormService[];
@@ -144,7 +210,17 @@ export function ReceptionPage() {
   const [isSearchingIntake, setIsSearchingIntake] = React.useState(false);
   const lookupRequestRef = React.useRef(0);
   const [isSaving, setIsSaving] = React.useState(false);
-  const [intakeDone, setIntakeDone] = React.useState(false);
+  const [jobSeq, setJobSeq] = React.useState(1);
+  const [jobs, setJobs] = React.useState<ReceptionJobMeta[]>(() => [
+    { id: "job-1", number: 1 },
+  ]);
+  const [activeJobId, setActiveJobId] = React.useState("job-1");
+  const draftsRef = React.useRef<Record<string, ReceptionDraft>>({});
+  const [workshopQueue, setWorkshopQueue] = React.useState<Invoice[]>([]);
+
+  const canWork = Boolean(
+    carNumber.trim() || matchedCar || openInvoice,
+  );
 
   const refreshProductivity = React.useCallback(async () => {
     try {
@@ -206,8 +282,12 @@ export function ReceptionPage() {
 
       if (data.customer) {
         setMatchedCustomer(data.customer);
-        setCustName(data.customer.name);
-        setCustPhone(data.customer.phone);
+        if (!isPlaceholderCustomerName(data.customer.name)) {
+          setCustName(data.customer.name);
+        }
+        if (!isIntakePlaceholderPhone(data.customer.phone)) {
+          setCustPhone(data.customer.phone);
+        }
         setCustomerCars(cars);
         if (!options?.silent) {
           toast.success(t.reception.customerLoaded);
@@ -237,12 +317,9 @@ export function ReceptionPage() {
             data.openInvoice.assignedEmployee?.id ||
             "",
         );
-        setIntakeDone(true);
         if (!options?.silent) {
           toast.message(t.reception.openJobLoaded);
         }
-      } else if (data.customer) {
-        setIntakeDone(true);
       }
     },
     [applyCarFields, t.reception.customerLoaded, t.reception.openJobLoaded],
@@ -280,26 +357,26 @@ export function ReceptionPage() {
   );
 
   React.useEffect(() => {
-    const phone = custPhone.trim();
-    const plate = carNumber.trim();
-    const phoneDigits = phone.replace(/\D/g, "");
-
-    if (phoneDigits.length < 4 && plate.length < 2) {
+    if (
+      matchedCustomer &&
+      custPhone.trim() &&
+      phoneKey(custPhone) !== phoneKey(matchedCustomer.phone) &&
+      !isIntakePlaceholderPhone(matchedCustomer.phone)
+    ) {
       setMatchedCustomer(null);
       setCustomerCars([]);
-      setPastInvoices([]);
-      setOpenInvoice(null);
-      setMatchedCar(null);
-      setIntakeDone(false);
-      return;
     }
+  }, [custPhone, matchedCustomer]);
 
-    const timeout = setTimeout(() => {
-      void performIntakeLookup(phone, plate, { silent: true });
-    }, 450);
-
-    return () => clearTimeout(timeout);
-  }, [custPhone, carNumber, performIntakeLookup]);
+  React.useEffect(() => {
+    if (
+      matchedCar &&
+      carNumber.trim() &&
+      carNumber.trim() !== matchedCar.number
+    ) {
+      setMatchedCar(null);
+    }
+  }, [carNumber, matchedCar]);
 
   const parseMileageInput = (): number | undefined => {
     const raw = mileage.trim();
@@ -362,6 +439,170 @@ export function ReceptionPage() {
     }
   };
 
+  const captureDraft = (): ReceptionDraft => ({
+    custPhone,
+    custName,
+    matchedCustomer,
+    carNumber,
+    carName,
+    carModel,
+    carColor,
+    mileage,
+    previousMileage,
+    matchedCar,
+    customerCars,
+    pastInvoices,
+    openInvoice,
+    selectedServices,
+    selectedProducts,
+    finalPrice,
+    notes,
+    assignedEmployeeId,
+  });
+
+  const restoreDraft = (draft: ReceptionDraft) => {
+    setCustPhone(draft.custPhone);
+    setCustName(draft.custName);
+    setMatchedCustomer(draft.matchedCustomer);
+    setCarNumber(draft.carNumber);
+    setCarName(draft.carName);
+    setCarModel(draft.carModel);
+    setCarColor(draft.carColor);
+    setMileage(draft.mileage);
+    setPreviousMileage(draft.previousMileage);
+    setMatchedCar(draft.matchedCar);
+    setCustomerCars(draft.customerCars);
+    setPastInvoices(draft.pastInvoices);
+    setOpenInvoice(draft.openInvoice);
+    setSelectedServices(draft.selectedServices);
+    setSelectedProducts(draft.selectedProducts);
+    setFinalPrice(draft.finalPrice);
+    setNotes(draft.notes);
+    setAssignedEmployeeId(draft.assignedEmployeeId);
+  };
+
+  const persistActiveJob = () => {
+    draftsRef.current[activeJobId] = captureDraft();
+  };
+
+  const switchJob = (id: string) => {
+    if (id === activeJobId) return;
+    persistActiveJob();
+    restoreDraft(draftsRef.current[id] ?? emptyReceptionDraft());
+    setActiveJobId(id);
+  };
+
+  const addJob = () => {
+    persistActiveJob();
+    const nextNum = jobSeq + 1;
+    const id = newReceptionJobId();
+    setJobSeq(nextNum);
+    setJobs((prev) => [...prev, { id, number: nextNum }]);
+    draftsRef.current[id] = emptyReceptionDraft();
+    restoreDraft(emptyReceptionDraft());
+    setActiveJobId(id);
+    toast.message(t.reception.newCarTab.replace("{n}", String(nextNum)));
+  };
+
+  const closeJob = (id: string) => {
+    setJobs((prev) => {
+      if (prev.length <= 1) {
+        const freshId = newReceptionJobId();
+        const nextNum = jobSeq + 1;
+        setJobSeq(nextNum);
+        draftsRef.current = { [freshId]: emptyReceptionDraft() };
+        restoreDraft(emptyReceptionDraft());
+        setActiveJobId(freshId);
+        return [{ id: freshId, number: nextNum }];
+      }
+      const next = prev.filter((job) => job.id !== id);
+      delete draftsRef.current[id];
+      if (activeJobId === id) {
+        const fallback = next[0]!;
+        restoreDraft(draftsRef.current[fallback.id] ?? emptyReceptionDraft());
+        setActiveJobId(fallback.id);
+      }
+      return next;
+    });
+  };
+
+  const refreshWorkshopQueue = React.useCallback(async () => {
+    try {
+      const list = await fetchActiveInvoices();
+      setWorkshopQueue(list.filter((inv) => inv.car?.number !== "POS"));
+    } catch {
+      // optional queue
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void refreshWorkshopQueue();
+  }, [refreshWorkshopQueue]);
+
+  const openQueuedInvoice = (invoice: Invoice) => {
+    persistActiveJob();
+    const existing = jobs.find(
+      (job) => draftsRef.current[job.id]?.openInvoice?.id === invoice.id,
+    );
+    if (existing) {
+      switchJob(existing.id);
+      return;
+    }
+    if (openInvoice?.id === invoice.id) return;
+
+    const nextNum = jobSeq + 1;
+    const id = newReceptionJobId();
+    const cart = invoiceToCart(invoice);
+    const draft: ReceptionDraft = {
+      ...emptyReceptionDraft(),
+      custPhone:
+        invoice.customer?.phone &&
+        !isIntakePlaceholderPhone(invoice.customer.phone)
+          ? invoice.customer.phone
+          : "",
+      custName:
+        invoice.customer?.name &&
+        !isPlaceholderCustomerName(invoice.customer.name)
+          ? invoice.customer.name
+          : "",
+      matchedCustomer: invoice.customer
+        ? ({
+            id: invoice.customer.id,
+            name: invoice.customer.name,
+            phone: invoice.customer.phone,
+            cars: [],
+            usageCount: 0,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          } as Customer)
+        : null,
+      carNumber: invoice.car?.number || "",
+      carName: invoice.car?.name || "",
+      carModel: invoice.car?.model || "",
+      carColor: invoice.car?.color || "",
+      matchedCar: invoice.car
+        ? ({
+            ...invoice.car,
+            customerId: invoice.customer?.id || "",
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          } as CarType)
+        : null,
+      openInvoice: invoice,
+      selectedServices: cart.services,
+      selectedProducts: cart.products,
+      finalPrice: Number(invoice.finalPrice),
+      notes: invoice.notes || "",
+      assignedEmployeeId:
+        invoice.assignedEmployeeId || invoice.assignedEmployee?.id || "",
+    };
+    setJobSeq(nextNum);
+    setJobs((prev) => [...prev, { id, number: nextNum }]);
+    draftsRef.current[id] = draft;
+    restoreDraft(draft);
+    setActiveJobId(id);
+  };
+
   const addService = (service: Service) => {
     if (selectedServices.some((s) => s.serviceId === service.id)) return;
     setSelectedServices((prev) => [
@@ -422,6 +663,10 @@ export function ReceptionPage() {
       toast.error(t.reception.employeeRequired);
       return null;
     }
+    if (!carNumber.trim() && !matchedCar) {
+      toast.error(t.reception.plateRequired);
+      return null;
+    }
     if (finalPrice < minPrice) {
       toast.error(t.invoices.priceBelowMin);
       return null;
@@ -437,15 +682,34 @@ export function ReceptionPage() {
       return null;
     }
 
+    let customerMatch = matchedCustomer;
+    let carMatch = matchedCar;
+    if (!customerMatch || !carMatch) {
+      try {
+        const looked = await runIntakeLookup(
+          custPhone.trim(),
+          carNumber.trim(),
+        );
+        if (looked.customer) customerMatch = looked.customer;
+        if (looked.matchedCar) carMatch = looked.matchedCar;
+      } catch {
+        // continue with typed values / placeholders
+      }
+    }
+
     const resolved = await resolveCustomerAndCar(
-      { phone: custPhone, name: custName, matchedCustomer },
+      {
+        phone: custPhone,
+        name: custName || INTAKE_PLACEHOLDER_NAME,
+        matchedCustomer: customerMatch,
+      },
       {
         number: carNumber,
         name: carName,
         model: carModel,
         color: carColor,
-        matchedCar: matchedCar
-          ? { ...matchedCar, customer: { id: matchedCustomer?.id ?? "" } }
+        matchedCar: carMatch
+          ? { ...carMatch, customer: { id: customerMatch?.id ?? "" } }
           : null,
       },
     );
@@ -478,6 +742,7 @@ export function ReceptionPage() {
       setOpenInvoice({ ...inv, status: "PENDING" });
       toast.success(t.reception.registered);
       await refreshProductivity();
+      await refreshWorkshopQueue();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t.messages.error.general,
@@ -496,6 +761,7 @@ export function ReceptionPage() {
       setOpenInvoice(updated);
       toast.success(t.reception.sentToWarehouse);
       await refreshProductivity();
+      await refreshWorkshopQueue();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t.messages.error.general,
@@ -512,9 +778,16 @@ export function ReceptionPage() {
       if (!inv) return;
       const km = parseMileageInput();
       await updateInvoiceStatus(inv.id, "COMPLETED", km);
-      toast.success(t.reception.completed);
-      resetForm();
+      toast.success(
+        invoiceNeedsCustomerInfo(inv) ||
+          !custName.trim() ||
+          !custPhone.trim()
+          ? t.reception.completedNeedCashier
+          : t.reception.completed,
+      );
+      closeJob(activeJobId);
       await refreshProductivity();
+      await refreshWorkshopQueue();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : t.messages.error.general,
@@ -522,27 +795,6 @@ export function ReceptionPage() {
     } finally {
       setIsSaving(false);
     }
-  };
-
-  const resetForm = () => {
-    setCustPhone("");
-    setCustName("");
-    setMatchedCustomer(null);
-    setCarNumber("");
-    setCarName("");
-    setCarModel("");
-    setCarColor("");
-    setMileage("");
-    setPreviousMileage(null);
-    setMatchedCar(null);
-    setCustomerCars([]);
-    setPastInvoices([]);
-    setOpenInvoice(null);
-    setSelectedServices([]);
-    setSelectedProducts([]);
-    setNotes("");
-    setAssignedEmployeeId("");
-    setIntakeDone(false);
   };
 
   const statusLabel = (status: InvoiceStatus) =>
@@ -624,6 +876,87 @@ export function ReceptionPage() {
         </CardContent>
       </Card>
 
+    <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+      {jobs.map((job) => {
+        const active = job.id === activeJobId;
+        const draft =
+          job.id === activeJobId ? captureDraft() : draftsRef.current[job.id];
+        const plate = draft?.carNumber?.trim();
+        return (
+          <div
+            key={job.id}
+            className={cn(
+              "flex shrink-0 items-center gap-0.5 rounded-lg border",
+              active
+                ? "border-primary bg-primary text-primary-foreground"
+                : "bg-background",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => switchJob(job.id)}
+              className="px-2.5 py-1.5 text-xs font-medium"
+            >
+              {t.reception.carTab.replace("{n}", String(job.number))}
+              {plate ? ` · ${plate}` : ""}
+            </button>
+            {jobs.length > 1 ? (
+              <button
+                type="button"
+                className={cn(
+                  "pe-1.5 opacity-70 hover:opacity-100",
+                  active && "text-primary-foreground",
+                )}
+                onClick={() => closeJob(job.id)}
+                aria-label={t.reception.closeCarTab}
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-8 shrink-0 gap-1 px-2"
+        onClick={addJob}
+      >
+        <Plus className="size-3.5" />
+        {t.reception.addCarTab}
+      </Button>
+    </div>
+
+    {workshopQueue.length > 0 ? (
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">{t.reception.openCars}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          {workshopQueue.map((inv) => (
+            <Button
+              key={inv.id}
+              type="button"
+              size="sm"
+              variant={openInvoice?.id === inv.id ? "default" : "outline"}
+              onClick={() => openQueuedInvoice(inv)}
+            >
+              <Car className="size-3.5" />
+              <span className="ms-1">
+                {inv.car?.number || inv.invoiceNumber}
+              </span>
+              {invoiceNeedsCustomerInfo(inv) ? (
+                <Badge variant="secondary" className="ms-1 text-[10px]">
+                  {t.reception.missingCustomerBadge}
+                </Badge>
+              ) : null}
+            </Button>
+          ))}
+        </CardContent>
+      </Card>
+    ) : null}
+
     <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
       {/* Intake + history */}
       <div className="space-y-4">
@@ -635,9 +968,17 @@ export function ReceptionPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              {t.reception.optionalCustomerHint}
+            </p>
             <div className="space-y-1.5">
               <Label className="flex items-center justify-between gap-2">
-                <span>{t.invoices.customerPhone}</span>
+                <span>
+                  {t.invoices.customerPhone}{" "}
+                  <span className="text-muted-foreground">
+                    ({t.reception.optional})
+                  </span>
+                </span>
                 {(isSearchingIntake || isLookingUp) && (
                   <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                 )}
@@ -645,17 +986,23 @@ export function ReceptionPage() {
               <Input
                 value={custPhone}
                 onChange={(e) => setCustPhone(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleLookup();
+                  }
+                }}
                 dir="ltr"
                 placeholder="7803538208"
               />
-              {isSearchingIntake && (
-                <p className="text-xs text-muted-foreground">
-                  {t.reception.searchingCustomer}
-                </p>
-              )}
             </div>
             <div className="space-y-1.5">
-              <Label>{t.invoices.customerName}</Label>
+              <Label>
+                {t.invoices.customerName}{" "}
+                <span className="text-muted-foreground">
+                  ({t.reception.optional})
+                </span>
+              </Label>
               <Input
                 value={custName}
                 onChange={(e) => setCustName(e.target.value)}
@@ -815,7 +1162,7 @@ export function ReceptionPage() {
               onChange={(e) => setCatalogSearch(e.target.value)}
               placeholder={t.pos.searchPlaceholder}
               className="ps-9"
-              disabled={!intakeDone}
+              disabled={!canWork}
             />
           </div>
           <Tabs
@@ -823,11 +1170,11 @@ export function ReceptionPage() {
             onValueChange={(v) => setCatalogTab(v as "services" | "products")}
           >
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="services" disabled={!intakeDone}>
+              <TabsTrigger value="services" disabled={!canWork}>
                 <Wrench className="size-4" />
                 <span className="ms-1">{t.invoices.services}</span>
               </TabsTrigger>
-              <TabsTrigger value="products" disabled={!intakeDone}>
+              <TabsTrigger value="products" disabled={!canWork}>
                 <Package className="size-4" />
                 <span className="ms-1">{t.invoices.products}</span>
               </TabsTrigger>
@@ -836,7 +1183,7 @@ export function ReceptionPage() {
         </CardHeader>
 
         <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-          {!intakeDone ? (
+          {!canWork ? (
             <p className="flex flex-1 items-center justify-center text-center text-sm text-muted-foreground">
               {t.reception.startWithLookup}
             </p>
@@ -959,14 +1306,14 @@ export function ReceptionPage() {
           <div className="grid gap-2 sm:grid-cols-3">
             <Button
               variant="outline"
-              disabled={!intakeDone || isSaving}
+              disabled={!canWork || isSaving}
               onClick={() => void handleRegisterService()}
             >
               <ClipboardList className="size-4" />
               <span className="ms-1">{t.reception.register}</span>
             </Button>
             <Button
-              disabled={!intakeDone || isSaving}
+              disabled={!canWork || isSaving}
               onClick={() => void handleSendToWarehouse()}
             >
               <Warehouse className="size-4" />
@@ -974,7 +1321,7 @@ export function ReceptionPage() {
             </Button>
             <Button
               variant="secondary"
-              disabled={!intakeDone || isSaving}
+              disabled={!canWork || isSaving}
               onClick={() => void handleComplete()}
             >
               <CheckCircle className="size-4" />

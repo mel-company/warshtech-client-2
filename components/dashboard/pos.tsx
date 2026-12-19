@@ -65,6 +65,7 @@ type PosSale = {
   selectedCompanyId: string | null;
   companySearch: string;
   customerOpen: boolean;
+  paymentMethod: "CASH" | "CARD" | "TRANSFER";
 };
 
 function newSaleId() {
@@ -86,6 +87,7 @@ function createSale(number: number): PosSale {
     selectedCompanyId: null,
     companySearch: "",
     customerOpen: true,
+    paymentMethod: "CASH",
   };
 }
 
@@ -399,6 +401,7 @@ export function PosPage() {
       buyerType: "cash",
       selectedCompanyId: null,
       companySearch: "",
+      paymentMethod: "CASH",
     });
     setSearch("");
   };
@@ -450,7 +453,7 @@ export function PosPage() {
         })),
         finalPrice: chargedPrice,
         notes: "notes" in resolved ? resolved.notes : undefined,
-        paymentMethod: isCompanySale ? "CREDIT" : "CASH",
+        paymentMethod: isCompanySale ? "CREDIT" : activeSale.paymentMethod,
         paidAmount: isCompanySale ? 0 : chargedPrice,
       });
 
@@ -458,7 +461,9 @@ export function PosPage() {
         status: "COMPLETED",
       });
 
-      toast.success(t.pos.saleComplete);
+      toast.success(
+        isCompanySale ? t.pos.companyAccountHint : t.pos.saleComplete,
+      );
 
       // Close finished sale; keep other open sales for waiting customers
       setSales((prev) => {
@@ -878,8 +883,45 @@ export function PosPage() {
                         {t.pos.selectCompany}
                       </p>
                     )}
+                    {activeSale.selectedCompanyId ? (
+                      <p className="text-xs text-primary">
+                        {t.pos.companyAccountHint}
+                        {selectedCompany?.balanceDue
+                          ? ` · ${selectedCompany.balanceDue.toLocaleString("en-US")} ${t.currency.symbol}`
+                          : ""}
+                      </p>
+                    ) : null}
                   </div>
                 )}
+                {activeSale.buyerType === "cash" ? (
+                  <div className="space-y-2">
+                    <Label className="text-xs">{t.pos.paymentMethod}</Label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          ["CASH", t.pos.payCash],
+                          ["CARD", t.pos.payQi],
+                          ["TRANSFER", t.pos.payTransfer],
+                        ] as const
+                      ).map(([method, label]) => (
+                        <Button
+                          key={method}
+                          type="button"
+                          size="sm"
+                          variant={
+                            activeSale.paymentMethod === method
+                              ? "default"
+                              : "outline"
+                          }
+                          className="h-auto whitespace-normal px-1 py-1.5 text-[11px]"
+                          onClick={() => patchActive({ paymentMethod: method })}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </CollapsibleContent>
             </Collapsible>
 

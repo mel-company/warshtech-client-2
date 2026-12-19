@@ -1,5 +1,9 @@
 import type { Invoice } from "@/types";
 import { POS_WALK_IN_NAME, POS_WALK_IN_PHONE } from "@/lib/pos-checkout";
+import {
+  isIntakePlaceholderPhone,
+  isPlaceholderCustomerName,
+} from "@/lib/intake-customer";
 
 export const POS_PLACEHOLDER_CAR_NUMBER = "POS";
 
@@ -31,11 +35,16 @@ export function getInvoiceBuyerKind(
 
 /** الاسم المعروض في القوائم والفاتورة */
 export function getInvoiceBuyerName(
-  invoice: Pick<Invoice, "customer" | "company" | "notes">,
+  invoice: Pick<Invoice, "customer" | "company" | "notes" | "car">,
 ): string {
   if (invoice.company?.name) return invoice.company.name;
   if (isPosWalkInCustomer(invoice.customer) && invoice.notes?.trim()) {
     return invoice.notes.trim();
+  }
+  if (isPlaceholderCustomerName(invoice.customer?.name)) {
+    return invoice.car?.number
+      ? `سيارة ${invoice.car.number}`
+      : "زبون بدون بيانات";
   }
   return invoice.customer?.name ?? "—";
 }
@@ -45,6 +54,7 @@ export function getInvoiceBuyerPhone(
 ): string | null {
   if (invoice.company?.phone) return invoice.company.phone;
   if (isPosWalkInCustomer(invoice.customer)) return null;
+  if (isIntakePlaceholderPhone(invoice.customer?.phone)) return null;
   return invoice.customer?.phone ?? null;
 }
 

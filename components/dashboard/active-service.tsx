@@ -22,6 +22,7 @@ import {
   getInvoiceBuyerPhone,
   shouldHideInvoiceCar,
 } from "@/lib/invoice-display";
+import { invoiceNeedsCustomerInfo } from "@/lib/intake-customer";
 import { invoiceWhatsappMessage, whatsappHref } from "@/lib/whatsapp";
 import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
@@ -209,6 +210,11 @@ export function ActiveServicePage() {
                       >
                         <Phone className="size-3" />
                         {getInvoiceBuyerPhone(invoice)}
+                      </p>
+                    )}
+                    {invoiceNeedsCustomerInfo(invoice) && (
+                      <p className="mt-1 text-xs text-amber-600">
+                        {t.invoices.missingCustomerBadge}
                       </p>
                     )}
                   </div>

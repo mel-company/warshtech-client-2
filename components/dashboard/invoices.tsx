@@ -57,6 +57,7 @@ import {
   invoiceMatchesSearch,
   invoiceBalance,
 } from "@/lib/invoice-display";
+import { invoiceNeedsCustomerInfo } from "@/lib/intake-customer";
 import { invoiceWhatsappMessage, whatsappHref } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -976,6 +977,10 @@ function InvoiceDetail({ invoice: initialInvoice }: { invoice: Invoice }) {
   const [deliveryInput, setDeliveryInput] = React.useState("");
   const [isSavingPayment, setIsSavingPayment] = React.useState(false);
   const [isConfirmingDelivery, setIsConfirmingDelivery] = React.useState(false);
+  const [fillName, setFillName] = React.useState("");
+  const [fillPhone, setFillPhone] = React.useState("");
+  const [isSavingCustomer, setIsSavingCustomer] = React.useState(false);
+  const needsCustomerInfo = invoiceNeedsCustomerInfo(invoice);
 
   React.useEffect(() => {
     setInvoice(initialInvoice);
@@ -995,7 +1000,33 @@ function InvoiceDetail({ invoice: initialInvoice }: { invoice: Invoice }) {
     }),
   );
 
+  const handleSaveCustomerInfo = async () => {
+    if (!fillName.trim() || !fillPhone.trim()) {
+      toast.error(t.validation.required);
+      return;
+    }
+    setIsSavingCustomer(true);
+    try {
+      const updated = await apiClient.patch<Invoice>(
+        `/invoices/${invoice.id}/customer-info`,
+        { name: fillName.trim(), phone: fillPhone.trim() },
+      );
+      setInvoice(updated);
+      toast.success(t.invoices.customerInfoSaved);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : t.messages.error.general;
+      toast.error(message);
+    } finally {
+      setIsSavingCustomer(false);
+    }
+  };
+
   const handleRecordPayment = async () => {
+    if (needsCustomerInfo) {
+      toast.error(t.invoices.missingCustomerHint);
+      return;
+    }
     const amount = Number(payAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
       toast.error(t.validation.required);
@@ -1019,6 +1050,10 @@ function InvoiceDetail({ invoice: initialInvoice }: { invoice: Invoice }) {
   };
 
   const handleConfirmDelivery = async () => {
+    if (needsCustomerInfo) {
+      toast.error(t.invoices.missingCustomerHint);
+      return;
+    }
     if (!deliveryInput.trim()) {
       toast.error(t.validation.required);
       return;
@@ -1111,6 +1146,9 @@ function InvoiceDetail({ invoice: initialInvoice }: { invoice: Invoice }) {
               {getInvoiceBuyerPhone(invoice)}
             </p>
           )}
+          {getInvoiceBuyerKind(invoice) === "company" && (
+            <p className="text-xs text-primary">{t.invoices.companyAccount}</p>
+          )}
         </div>
         {!shouldHideInvoiceCar(invoice) && (
         <div>
@@ -1179,6 +1217,39 @@ function InvoiceDetail({ invoice: initialInvoice }: { invoice: Invoice }) {
           <span>{balance} {t.currency.symbol}</span>
         </div>
       </div>
+
+      {needsCustomerInfo && (
+        <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+          <p className="text-sm font-medium">{t.invoices.missingCustomerTitle}</p>
+          <p className="text-xs text-muted-foreground">
+            {t.invoices.missingCustomerHint}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input
+              value={fillName}
+              onChange={(e) => setFillName(e.target.value)}
+              placeholder={t.invoices.customer}
+            />
+            <Input
+              value={fillPhone}
+              onChange={(e) => setFillPhone(e.target.value)}
+              placeholder={t.invoices.customerPhone}
+              dir="ltr"
+            />
+          </div>
+          <Button
+            type="button"
+            onClick={() => void handleSaveCustomerInfo()}
+            disabled={isSavingCustomer}
+          >
+            {isSavingCustomer ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              t.invoices.saveCustomerInfo
+            )}
+          </Button>
+        </div>
+      )}
 
       {balance > 0 && (
         <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
@@ -1317,6 +1388,11 @@ function InvoiceRow({ invoice, onView, onEdit, onStatusChange, onDelete, canWrit
           <span className="font-medium">{getInvoiceBuyerName(invoice)}</span>
           {getInvoiceBuyerKind(invoice) === "company" && (
             <span className="text-xs text-primary">{t.invoices.buyerCompany}</span>
+          )}
+          {invoiceNeedsCustomerInfo(invoice) && (
+            <span className="text-xs text-amber-600">
+              {t.invoices.missingCustomerBadge}
+            </span>
           )}
           {getInvoiceBuyerPhone(invoice) && (
             <span className="text-xs text-muted-foreground" dir="ltr">
