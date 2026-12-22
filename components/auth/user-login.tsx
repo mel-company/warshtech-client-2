@@ -17,6 +17,7 @@ import { getPostLoginPath } from "@/lib/pos-access";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -133,14 +134,12 @@ export function UserLoginPage() {
                 <Label htmlFor="phone">{t("auth.phone")}</Label>
                 <div className="relative">
                   <Phone className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
+                  <PhoneInput
                     id="phone"
-                    type="tel"
                     placeholder="07XXXXXXXX"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onValueChange={setPhone}
                     className="pl-4 pr-10 text-left"
-                    dir="ltr"
                     disabled={busy}
                     autoComplete="username"
                   />

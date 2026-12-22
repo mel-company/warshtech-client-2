@@ -9,6 +9,7 @@ import { apiClient } from "@/lib/api";
 import type { WorkshopBranch } from "@/lib/branch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import {
   Card,
@@ -140,11 +141,10 @@ export function BranchesCard() {
                 onChange={(event) => setAddress(event.target.value)}
                 placeholder={t.settings?.branchAddress || "العنوان"}
               />
-              <Input
+              <PhoneInput
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                onValueChange={setPhone}
                 placeholder={t.settings?.branchPhone || "الهاتف"}
-                dir="ltr"
               />
             </div>
             <Button type="submit" disabled={saving || name.trim().length < 2}>

@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import {
   Card,
@@ -180,14 +181,12 @@ export function RegisterPage() {
                   <Label htmlFor="phone">{t("auth.phone")}</Label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input
+                    <PhoneInput
                       id="phone"
-                      type="tel"
                       placeholder={t("auth.phonePlaceholder")}
                       value={formData.phone}
-                      onChange={(e) => handleChange("phone", e.target.value)}
+                      onValueChange={(value) => handleChange("phone", value)}
                       className="pl-10"
-                      dir="rtl"
                     />
                   </div>
                 </div>

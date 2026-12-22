@@ -57,6 +57,7 @@ import type {
 } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -989,16 +990,15 @@ export function ReceptionPage() {
                   <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                 )}
               </Label>
-              <Input
+              <PhoneInput
                 value={custPhone}
-                onChange={(e) => setCustPhone(e.target.value)}
+                onValueChange={setCustPhone}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
                     void handleLookup();
                   }
                 }}
-                dir="ltr"
                 placeholder="7803538208"
               />
             </div>

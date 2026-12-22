@@ -38,6 +38,7 @@ import type {
 } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -715,14 +716,13 @@ export function WarehousePage() {
           </div>
           <div className="space-y-2">
             <Label>الهاتف / واتساب</Label>
-            <Input
-              dir="ltr"
+            <PhoneInput
               value={supForm.phone}
-              onChange={(e) =>
+              onValueChange={(value) =>
                 setSupForm((s) => ({
                   ...s,
-                  phone: e.target.value,
-                  whatsapp: e.target.value,
+                  phone: value,
+                  whatsapp: value,
                 }))
               }
             />

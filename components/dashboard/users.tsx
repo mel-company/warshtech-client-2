@@ -48,6 +48,7 @@ import { useBranch } from "@/components/dashboard/branch-context";
 import { ALL_BRANCHES } from "@/lib/branch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -394,11 +395,11 @@ function UserForm({
 
         <div className="space-y-2">
           <Label htmlFor="phone">{t.users.phone}</Label>
-          <Input
+          <PhoneInput
             id="phone"
             value={formData.phone}
-            onChange={(e) => handleChange("phone", e.target.value)}
-            placeholder="+966500000000"
+            onValueChange={(value) => handleChange("phone", value)}
+            placeholder="07803538208"
             required
           />
         </div>

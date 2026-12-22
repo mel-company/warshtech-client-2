@@ -18,6 +18,7 @@ import { getPostLoginPath } from "@/lib/pos-access";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import {
   Card,
@@ -192,14 +193,12 @@ export function LoginPage() {
                   <Label htmlFor="phone">{t("auth.phone")}</Label>
                   <div className="relative">
                     <Phone className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
+                    <PhoneInput
                       id="phone"
-                      type="tel"
                       placeholder="07XXXXXXXX"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onValueChange={setPhone}
                       className="pl-4 pr-10 text-left"
-                      dir="ltr"
                       disabled={isLoading}
                       autoComplete="username"
                     />
@@ -307,9 +306,14 @@ export function LoginPage() {
                   <InputOTP
                     maxLength={6}
                     value={otp}
-                    onChange={handleVerifyOTP}
+                    onChange={(value) => {
+                      const digits = value.replace(/\D/g, "").slice(0, 6);
+                      handleVerifyOTP(digits);
+                    }}
                     disabled={isLoading}
                     dir="ltr"
+                    inputMode="numeric"
+                    pattern="^[0-9]*$"
                   >
                     <InputOTPGroup>
                       <InputOTPSlot index={0} />

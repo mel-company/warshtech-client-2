@@ -28,6 +28,7 @@ import {
 } from "@/lib/invoice-display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -134,11 +135,11 @@ function CustomerForm({
 
         <div className="space-y-2">
           <Label htmlFor="phone">{t.customers.phone}</Label>
-          <Input
+          <PhoneInput
             id="phone"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+966500000000"
+            onValueChange={setPhone}
+            placeholder="07803538208"
             required
           />
         </div>

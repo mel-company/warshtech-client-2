@@ -61,6 +61,7 @@ import { invoiceNeedsCustomerInfo } from "@/lib/intake-customer";
 import { invoiceWhatsappMessage, whatsappHref } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -577,11 +578,10 @@ function InvoiceForm({ onSubmit, onCancel, isLoading, invoice }: InvoiceFormProp
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">{t.invoices.customerPhone}</Label>
             <div className="relative">
-              <Input
+              <PhoneInput
                 value={custPhone}
-                onChange={(e) => setCustPhone(e.target.value)}
-                placeholder="+964 أو رقم الهاتف"
-                dir="ltr"
+                onValueChange={setCustPhone}
+                placeholder="07803538208"
                 className="pr-8"
               />
               {isSearchingPhone && (
@@ -1230,11 +1230,10 @@ function InvoiceDetail({ invoice: initialInvoice }: { invoice: Invoice }) {
               onChange={(e) => setFillName(e.target.value)}
               placeholder={t.invoices.customer}
             />
-            <Input
+            <PhoneInput
               value={fillPhone}
-              onChange={(e) => setFillPhone(e.target.value)}
+              onValueChange={setFillPhone}
               placeholder={t.invoices.customerPhone}
-              dir="ltr"
             />
           </div>
           <Button

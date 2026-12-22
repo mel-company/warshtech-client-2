@@ -19,6 +19,7 @@ import apiClient from "@/lib/api";
 import { extractListData } from "@/lib/list-response";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
@@ -84,11 +85,10 @@ function CompanyForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="company-phone">{t.companies.phone}</Label>
-        <Input
+        <PhoneInput
           id="company-phone"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          dir="ltr"
+          onValueChange={setPhone}
         />
       </div>
       <div className="space-y-2">
