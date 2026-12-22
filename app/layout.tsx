@@ -53,7 +53,13 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning className="bg-background">
+    <html
+      lang="ar"
+      dir="rtl"
+      suppressHydrationWarning
+      data-scroll-behavior="smooth"
+      className="bg-background"
+    >
       <body className={`${geistMono.variable} font-sans antialiased`}>
         <Providers>
           {children}

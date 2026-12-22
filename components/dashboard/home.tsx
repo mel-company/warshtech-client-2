@@ -11,6 +11,9 @@ import {
   ArrowUpLeft,
   ArrowDownLeft,
   Sparkles,
+  CalendarDays,
+  Receipt,
+  Wallet,
 } from "lucide-react";
 import {
   Area,
@@ -41,6 +44,15 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   ChartContainer,
   ChartTooltip,
@@ -173,26 +185,99 @@ function ChartCard({
   );
 }
 
-function buildRevenueSeries(invoices: Invoice[]) {
-  const points: { month: string; revenue: number; invoices: number; sortKey: string }[] =
-    [];
+function toDateInput(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - i);
-    const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    points.push({
-      month: d.toLocaleDateString("ar", { month: "short" }),
-      revenue: 0,
-      invoices: 0,
-      sortKey,
-    });
+function startOfMonthInput() {
+  const now = new Date();
+  return toDateInput(new Date(now.getFullYear(), now.getMonth(), 1));
+}
+
+function startOfWeekInput() {
+  const now = new Date();
+  const day = now.getDay();
+  const diff = (day + 1) % 7; // Saturday start
+  const start = new Date(now);
+  start.setDate(now.getDate() - diff);
+  return toDateInput(start);
+}
+
+function daysAgoInput(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return toDateInput(date);
+}
+
+type DatePreset = "today" | "week" | "month" | "days30" | "all" | "custom";
+
+function detectDatePreset(from: string, to: string): DatePreset {
+  if (!from && !to) return "all";
+  const today = toDateInput(new Date());
+  if (from === today && to === today) return "today";
+  if (from === startOfWeekInput() && to === today) return "week";
+  if (from === startOfMonthInput() && to === today) return "month";
+  if (from === daysAgoInput(29) && to === today) return "days30";
+  return "custom";
+}
+
+function invoiceDayKey(value: string | Date) {
+  const date = new Date(value);
+  return toDateInput(date);
+}
+
+function buildRevenueSeries(invoices: Invoice[], from: string, to: string) {
+  const points: {
+    month: string;
+    revenue: number;
+    invoices: number;
+    sortKey: string;
+  }[] = [];
+
+  const end = to ? new Date(`${to}T00:00:00`) : new Date();
+  const start = from
+    ? new Date(`${from}T00:00:00`)
+    : new Date(end.getFullYear(), end.getMonth() - 5, 1);
+  const spanDays =
+    Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  const daily = Boolean(from || to) && spanDays <= 45;
+
+  if (daily) {
+    const cursor = new Date(start);
+    while (cursor <= end) {
+      const sortKey = toDateInput(cursor);
+      points.push({
+        month: cursor.toLocaleDateString("ar", { day: "numeric", month: "short" }),
+        revenue: 0,
+        invoices: 0,
+        sortKey,
+      });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  } else {
+    const cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+    const last = new Date(end.getFullYear(), end.getMonth(), 1);
+    while (cursor <= last) {
+      const sortKey = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`;
+      points.push({
+        month: cursor.toLocaleDateString("ar", { month: "short" }),
+        revenue: 0,
+        invoices: 0,
+        sortKey,
+      });
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
   }
 
   for (const inv of invoices) {
-    const d = new Date(inv.createdAt);
-    const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    if (inv.status === "CANCELLED") continue;
+    const date = new Date(inv.createdAt);
+    const sortKey = daily
+      ? invoiceDayKey(date)
+      : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
     const point = points.find((p) => p.sortKey === sortKey);
     if (point) {
       point.revenue += Number(inv.finalPrice) || 0;
@@ -219,23 +304,9 @@ function buildInventorySeries(products: Product[]) {
   return { inStock, low, out };
 }
 
-function computeInvoiceTrend(invoices: Invoice[]) {
-  const now = new Date();
-  const thisMonth = now.getMonth();
-  const thisYear = now.getFullYear();
-  let current = 0;
-  let previous = 0;
-
-  for (const inv of invoices) {
-    const d = new Date(inv.createdAt);
-    if (d.getFullYear() === thisYear && d.getMonth() === thisMonth) current += 1;
-    const prevMonth = thisMonth === 0 ? 11 : thisMonth - 1;
-    const prevYear = thisMonth === 0 ? thisYear - 1 : thisYear;
-    if (d.getFullYear() === prevYear && d.getMonth() === prevMonth) previous += 1;
-  }
-
-  if (previous === 0) return { value: 0, isPositive: true };
-  const change = Math.round(((current - previous) / previous) * 100);
+function computeInvoiceTrend(currentCount: number, previousCount: number) {
+  if (previousCount === 0) return { value: 0, isPositive: true };
+  const change = Math.round(((currentCount - previousCount) / previousCount) * 100);
   return { value: Math.abs(change), isPositive: change >= 0 };
 }
 
@@ -308,23 +379,41 @@ export function DashboardHome() {
     Array<{ id: string; name: string; price: number; isActive: boolean }>
   >([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [fromDate, setFromDate] = React.useState(startOfMonthInput);
+  const [toDate, setToDate] = React.useState(() => toDateInput(new Date()));
+  const [customRange, setCustomRange] = React.useState(false);
+  const [previousInvoiceCount, setPreviousInvoiceCount] = React.useState(0);
+  const [invoiceTotal, setInvoiceTotal] = React.useState(0);
+
+  const dateQuery = React.useMemo(() => {
+    const params = new URLSearchParams();
+    if (fromDate) params.set("from", fromDate);
+    if (toDate) params.set("to", toDate);
+    const query = params.toString();
+    return query ? `?${query}` : "";
+  }, [fromDate, toDate]);
 
   React.useEffect(() => {
     void loadDashboard();
-  }, []);
+    // Reload when the selected date range changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromDate, toDate]);
 
   const loadDashboard = async () => {
     setIsLoading(true);
     try {
+      const invoiceQuery = dateQuery
+        ? `/invoices?take=1000&${dateQuery.slice(1)}`
+        : "/invoices?take=1000";
       const [dashboardRes, productsRes, invoicesRes, servicesRes] =
         await Promise.all([
-          apiClient.get<DashboardStats>("/dashboard"),
+          apiClient.get<DashboardStats>(`/dashboard${dateQuery}`),
           apiClient
             .get<{ data: Product[] }>("/products?take=500")
             .catch(() => ({ data: [] as Product[] })),
           apiClient
-            .get<{ data: Invoice[] }>("/invoices?take=100")
-            .catch(() => ({ data: [] as Invoice[] })),
+            .get<{ data: Invoice[]; total?: number }>(invoiceQuery)
+            .catch(() => ({ data: [] as Invoice[], total: 0 })),
           apiClient
             .get<{
               data: Array<{
@@ -339,12 +428,34 @@ export function DashboardHome() {
 
       setStats(dashboardRes);
       setProducts(extractListData(productsRes));
-      setInvoices(extractListData(invoicesRes));
+      const invoiceRows = extractListData(invoicesRes);
+      setInvoices(invoiceRows);
+      setInvoiceTotal(invoicesRes.total ?? invoiceRows.length);
       setServices(
         extractListData(servicesRes)
           .filter((s) => s.isActive !== false)
           .slice(0, 6),
       );
+
+      if (fromDate && toDate) {
+        const start = new Date(`${fromDate}T00:00:00`);
+        const end = new Date(`${toDate}T00:00:00`);
+        const span = Math.max(
+          1,
+          Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1,
+        );
+        const prevEnd = new Date(start);
+        prevEnd.setDate(prevEnd.getDate() - 1);
+        const prevStart = new Date(prevEnd);
+        prevStart.setDate(prevStart.getDate() - (span - 1));
+        const prevQuery = `/invoices?take=1&from=${toDateInput(prevStart)}&to=${toDateInput(prevEnd)}`;
+        const prevRes = await apiClient
+          .get<{ total?: number; data: Invoice[] }>(prevQuery)
+          .catch(() => ({ total: 0, data: [] as Invoice[] }));
+        setPreviousInvoiceCount(prevRes.total ?? extractListData(prevRes).length);
+      } else {
+        setPreviousInvoiceCount(0);
+      }
     } catch (error) {
       console.error("Failed to fetch dashboard:", error);
     } finally {
@@ -352,8 +463,41 @@ export function DashboardHome() {
     }
   };
 
+  const datePreset = customRange
+    ? "custom"
+    : detectDatePreset(fromDate, toDate);
+
+  const applyPreset = (preset: DatePreset) => {
+    const today = toDateInput(new Date());
+    if (preset === "custom") {
+      setCustomRange(true);
+      if (!fromDate) setFromDate(startOfMonthInput());
+      if (!toDate) setToDate(today);
+      return;
+    }
+    setCustomRange(false);
+    if (preset === "all") {
+      setFromDate("");
+      setToDate("");
+      return;
+    }
+    setToDate(today);
+    if (preset === "today") setFromDate(today);
+    if (preset === "week") setFromDate(startOfWeekInput());
+    if (preset === "month") setFromDate(startOfMonthInput());
+    if (preset === "days30") setFromDate(daysAgoInput(29));
+  };
+
   const revenueData = React.useMemo(
-    () => buildRevenueSeries(invoices),
+    () => buildRevenueSeries(invoices, fromDate, toDate),
+    [invoices, fromDate, toDate],
+  );
+
+  const periodRevenue = React.useMemo(
+    () =>
+      invoices
+        .filter((inv) => inv.status !== "CANCELLED")
+        .reduce((sum, inv) => sum + (Number(inv.finalPrice) || 0), 0),
     [invoices],
   );
 
@@ -429,8 +573,8 @@ export function DashboardHome() {
   );
 
   const invoiceTrend = React.useMemo(
-    () => computeInvoiceTrend(invoices),
-    [invoices],
+    () => computeInvoiceTrend(invoiceTotal, previousInvoiceCount),
+    [invoiceTotal, previousInvoiceCount],
   );
 
   const overviewConfig = {
@@ -478,7 +622,7 @@ export function DashboardHome() {
     price: { label: t.dashboard.totalServices, color: "var(--chart-1)" },
   } satisfies ChartConfig;
 
-  if (isLoading) {
+  if (isLoading && !stats) {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-3">
         <div className="size-10 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -492,27 +636,110 @@ export function DashboardHome() {
       <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/15 via-card to-card p-6 shadow-sm">
         <div className="pointer-events-none absolute -start-10 -top-10 size-40 rounded-full bg-primary/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-10 -end-10 size-32 rounded-full bg-chart-2/20 blur-3xl" />
-        <div className="relative flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="mb-1 flex items-center gap-2 text-primary">
-              <Sparkles className="size-4" />
-              <span className="text-xs font-medium uppercase tracking-wide">
-                {t.dashboard.title}
-              </span>
-            </div>
-            <h2 className="text-2xl font-bold md:text-3xl">
-              {t.dashboard.welcome}، {user?.name || "المستخدم"}
-            </h2>
-            <p className="mt-1 text-muted-foreground">
-              {t.dashboard.summaryToday}
-            </p>
+        <div className="relative">
+          <div className="mb-1 flex items-center gap-2 text-primary">
+            <Sparkles className="size-4" />
+            <span className="text-xs font-medium uppercase tracking-wide">
+              {t.dashboard.title}
+            </span>
           </div>
+          <h2 className="text-2xl font-bold md:text-3xl">
+            {t.dashboard.welcome}، {user?.name || "المستخدم"}
+          </h2>
+          <p className="mt-1 text-muted-foreground">
+            {t.dashboard.summaryToday}
+          </p>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <CalendarDays className="size-4 text-primary" />
+          {t.dashboard.dateFilter}
+          {isLoading ? (
+            <span className="text-xs font-normal text-muted-foreground">
+              {t.common.loading}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <Label>{t.reports.period}</Label>
+            <Select
+              value={datePreset}
+              onValueChange={(value) => applyPreset(value as DatePreset)}
+            >
+              <SelectTrigger className="w-[200px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="today">{t.dashboard.presets.today}</SelectItem>
+                <SelectItem value="week">{t.dashboard.presets.week}</SelectItem>
+                <SelectItem value="month">{t.dashboard.presets.month}</SelectItem>
+                <SelectItem value="days30">{t.dashboard.presets.days30}</SelectItem>
+                <SelectItem value="all">{t.dashboard.presets.all}</SelectItem>
+                <SelectItem value="custom">{t.dashboard.presets.custom}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {datePreset === "custom" ? (
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="dashboard-from">{t.dashboard.fromDate}</Label>
+                <Input
+                  id="dashboard-from"
+                  type="date"
+                  dir="ltr"
+                  className="w-[160px]"
+                  value={fromDate}
+                  max={toDate || undefined}
+                  onChange={(e) => setFromDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="dashboard-to">{t.dashboard.toDate}</Label>
+                <Input
+                  id="dashboard-to"
+                  type="date"
+                  dir="ltr"
+                  className="w-[160px]"
+                  value={toDate}
+                  min={fromDate || undefined}
+                  onChange={(e) => setToDate(e.target.value)}
+                />
+              </div>
+            </>
+          ) : fromDate && toDate ? (
+            <p className="pb-2 text-sm text-muted-foreground" dir="ltr">
+              {fromDate} — {toDate}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
-          title={t.dashboard.totalCustomers}
+          title={t.dashboard.periodRevenue}
+          value={`${periodRevenue.toLocaleString("en-US")} ${t.currency.symbol}`}
+          icon={Wallet}
+          accent="from-emerald-500/10 to-card"
+        />
+        <StatCard
+          title={t.dashboard.periodInvoices}
+          value={invoiceTotal}
+          icon={Receipt}
+          trend={invoiceTrend}
+          description={
+            invoiceTrend.value > 0 ? t.dashboard.charts.invoicesLabel : undefined
+          }
+          accent="from-sky-500/10 to-card"
+        />
+        <StatCard
+          title={
+            fromDate || toDate
+              ? t.dashboard.newCustomers
+              : t.dashboard.totalCustomers
+          }
           value={stats?.totalCustomers ?? 0}
           icon={Users}
           accent="from-blue-500/10 to-card"
@@ -533,10 +760,6 @@ export function DashboardHome() {
           title={t.dashboard.totalEmployees}
           value={stats?.totalEmployees ?? 0}
           icon={UserCog}
-          trend={invoiceTrend}
-          description={
-            invoiceTrend.value > 0 ? t.dashboard.charts.invoicesLabel : undefined
-          }
           accent="from-amber-500/10 to-card"
         />
       </div>

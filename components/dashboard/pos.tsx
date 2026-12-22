@@ -553,18 +553,26 @@ export function PosPage() {
                         const max = maxProductCount(product);
                         const out = max <= 0 && count <= 0;
                         return (
-                          <button
+                          <div
                             key={product.id}
-                            type="button"
-                            disabled={out}
+                            role="button"
+                            tabIndex={out ? -1 : 0}
+                            aria-disabled={out}
                             onClick={() => {
                               if (out) return;
                               setProductCount(product, count + 1);
                             }}
+                            onKeyDown={(event) => {
+                              if (out) return;
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                setProductCount(product, count + 1);
+                              }
+                            }}
                             className={cn(
                               "flex flex-col rounded-xl border p-3 text-start transition-all",
                               !out &&
-                                "hover:border-primary hover:shadow-md active:scale-[0.99]",
+                                "cursor-pointer hover:border-primary hover:shadow-md active:scale-[0.99]",
                               count > 0 &&
                                 "border-primary bg-primary/5 ring-1 ring-primary/30",
                               out && "cursor-not-allowed opacity-50",
@@ -647,7 +655,7 @@ export function PosPage() {
                                 </div>
                               </div>
                             )}
-                          </button>
+                          </div>
                         );
                       })
                     : filteredServices.map((service) => {

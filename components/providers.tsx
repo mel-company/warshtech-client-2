@@ -7,7 +7,27 @@ import { AuthProvider } from '@/lib/auth'
 import { RealtimeProvider } from '@/lib/realtime'
 import { Toaster } from 'sonner'
 
+function clearStaleFirebaseWorker() {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.getRegistrations().then((registrations) => {
+    for (const registration of registrations) {
+      const scriptUrl =
+        registration.active?.scriptURL ||
+        registration.waiting?.scriptURL ||
+        registration.installing?.scriptURL ||
+        "";
+      if (scriptUrl.includes("firebase-messaging-sw")) {
+        void registration.unregister();
+      }
+    }
+  });
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
+  React.useEffect(() => {
+    clearStaleFirebaseWorker();
+  }, []);
+
   return (
     <NextThemesProvider
       attribute="class"
