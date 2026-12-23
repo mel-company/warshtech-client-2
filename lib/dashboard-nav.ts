@@ -18,6 +18,8 @@ import {
   BarChart3,
   CalendarClock,
   Wallet,
+  BookOpen,
+  RotateCcw,
 } from "lucide-react";
 import type { AuthUser } from "@/types";
 import { canManageCompanies } from "@/lib/companies-access";
@@ -29,6 +31,7 @@ import {
   canAccessWorkspaceHome,
   canAccessReports,
   canAccessCashClose,
+  canAccessAccounting,
 } from "@/lib/user-capabilities";
 import { hasPosNavAccess, hasPosSellAccess } from "@/lib/pos-permissions";
 import {
@@ -42,6 +45,7 @@ export type NavGroupId =
   | "inventory"
   | "catalog"
   | "reports"
+  | "accounting"
   | "administration";
 
 export type NavLabelKey = keyof typeof import("@/lib/i18n/ar").ar.nav;
@@ -66,6 +70,7 @@ export const NAV_GROUP_ORDER: NavGroupId[] = [
   "inventory",
   "catalog",
   "reports",
+  "accounting",
   "administration",
 ];
 
@@ -125,6 +130,15 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     isVisible: ({ hasPermission }) => hasPermission("invoices", "read"),
   },
   {
+    id: "returns",
+    href: "/dashboard/returns",
+    icon: RotateCcw,
+    labelKey: "returns",
+    group: "workshop",
+    isVisible: ({ hasPermission }) =>
+      hasPermission("invoices", "read") || hasPermission("products", "read"),
+  },
+  {
     id: "cash-close",
     href: "/dashboard/cash-close",
     icon: Wallet,
@@ -179,6 +193,14 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     labelKey: "services",
     group: "catalog",
     isVisible: ({ hasPermission }) => hasPermission("services", "read"),
+  },
+  {
+    id: "accounting",
+    href: "/dashboard/accounting",
+    icon: BookOpen,
+    labelKey: "accounting",
+    group: "accounting",
+    isVisible: ({ user }) => canAccessAccounting(user),
   },
   {
     id: "reports",

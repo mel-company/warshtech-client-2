@@ -1441,7 +1441,7 @@ function InvoiceRow({ invoice, onView, onEdit, onStatusChange, onDelete, canWrit
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {invoice.status === "PENDING" && (
+                {(invoice.status === "PENDING" || invoice.status === "COMPLETED") && (
                   <DropdownMenuItem onClick={() => onEdit(invoice)}>
                     <Pencil className="ml-2 size-4" />
                     {t.actions.edit}
@@ -1453,7 +1453,7 @@ function InvoiceRow({ invoice, onView, onEdit, onStatusChange, onDelete, canWrit
                     إكمال الفاتورة
                   </DropdownMenuItem>
                 )}
-                {invoice.status === "PENDING" && (
+                {invoice.status !== "CANCELLED" && (
                   <DropdownMenuItem onClick={() => onStatusChange(invoice, "CANCELLED")}>
                     <XCircle className="ml-2 size-4" />
                     إلغاء الفاتورة

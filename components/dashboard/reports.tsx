@@ -169,6 +169,32 @@ export function ReportsPage() {
     () => topServicesFromInvoices(filtered),
     [filtered],
   );
+  const localCost = React.useMemo(() => {
+    let estimatedCost = 0;
+    let recordedCost = 0;
+    let estimatedLines = 0;
+    let missingCostLines = 0;
+    for (const invoice of filtered) {
+      if (invoice.status !== "COMPLETED") continue;
+      for (const line of invoice.products ?? []) {
+        const cost = Number(line.costTotal ?? 0);
+        if (line.costSource === "WEIGHTED_AVERAGE" && cost > 0) recordedCost += cost;
+        else {
+          estimatedCost += cost;
+          estimatedLines += 1;
+          if (cost <= 0) missingCostLines += 1;
+        }
+      }
+    }
+    return {
+      estimatedCost,
+      recordedCost,
+      estimatedProfit: completedRevenue - estimatedCost - recordedCost,
+      estimatedLines,
+      missingCostLines,
+      profitIsFinal: estimatedLines === 0 && completedCount > 0,
+    };
+  }, [filtered, completedRevenue, completedCount]);
   const inventory = React.useMemo(() => inventoryBreakdown(products), [products]);
   const lowStock = React.useMemo(() => lowStockProducts(products), [products]);
 
@@ -427,6 +453,12 @@ export function ReportsPage() {
         </div>
       </div>
 
+      {!localCost.profitIsFinal && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {t.reports.estimatedCostWarning}
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           title={t.reports.kpi.revenue}
@@ -447,6 +479,29 @@ export function ReportsPage() {
           title={t.reports.kpi.pending}
           value={String(pendingCount)}
           icon={FileText}
+        />
+        <KpiCard
+          title={
+            localCost.missingCostLines > 0
+              ? t.reports.kpi.missingCost
+              : t.reports.kpi.estimatedCost
+          }
+          value={
+            localCost.missingCostLines > 0
+              ? `${localCost.missingCostLines}`
+              : `${Math.round(localCost.estimatedCost).toLocaleString()} ${sym}`
+          }
+          icon={Package}
+        />
+        <KpiCard
+          title={t.reports.kpi.recordedCost}
+          value={`${Math.round(localCost.recordedCost).toLocaleString()} ${sym}`}
+          icon={Package}
+        />
+        <KpiCard
+          title={t.reports.kpi.estimatedProfit}
+          value={`${Math.round(localCost.estimatedProfit).toLocaleString()} ${sym}`}
+          icon={TrendingUp}
         />
       </div>
 

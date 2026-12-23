@@ -165,6 +165,15 @@ export type Permission =
   | 'SETTINGS_WRITE'
   | 'INVOICES_READ'
   | 'INVOICES_WRITE'
+  | 'ACCOUNTING_READ'
+  | 'ACCOUNTING_WRITE'
+  | 'ACCOUNTING_POST'
+  | 'ACCOUNTING_CLOSE'
+  | 'EXPENSES_READ'
+  | 'EXPENSES_WRITE'
+  | 'PAYROLL_READ'
+  | 'PAYROLL_WRITE'
+  | 'FINANCIAL_REPORTS_READ'
 
 export interface Role {
   id: string
@@ -350,6 +359,9 @@ export interface InvoiceProduct {
   unitPrice: number
   minPrice: number
   total: number
+  unitCost?: number
+  costTotal?: number
+  costSource?: "WEIGHTED_AVERAGE" | "ESTIMATED" | "MANUAL"
   product: {
     id: string
     name: string
@@ -383,6 +395,7 @@ export interface Invoice {
   finalPrice: number
   paymentMethod?: PaymentMethod
   paidAmount?: number
+  returnedAmount?: number
   deliveryCode?: string | null
   deliveredAt?: string | null
   notes?: string

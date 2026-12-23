@@ -41,6 +41,15 @@ export function hasPerm(user: AuthUser | null, perm: string): boolean {
   return user.permissions.includes(perm);
 }
 
+export function canAccessAccounting(user: AuthUser | null): boolean {
+  if (!user) return false;
+  if (user.role === "Owner") return true;
+  return (
+    hasPerm(user, "ACCOUNTING_READ") ||
+    hasPerm(user, "FINANCIAL_REPORTS_READ")
+  );
+}
+
 /** استقبال: حزمة كاملة أو الحد الأدنى (عملاء + فواتير + خدمات/منتجات) */
 export function canAccessReception(user: AuthUser | null): boolean {
   if (!user) return false;

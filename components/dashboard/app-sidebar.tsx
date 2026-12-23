@@ -40,6 +40,7 @@ const GROUP_LABEL_KEYS: Record<
   inventory: "inventory",
   catalog: "catalog",
   reports: "reports",
+  accounting: "accounting",
   administration: "administration",
 };
 

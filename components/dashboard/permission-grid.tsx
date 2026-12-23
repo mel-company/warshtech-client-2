@@ -11,6 +11,8 @@ import {
   Lock,
   CarFront,
   Building2,
+  BookOpen,
+  BarChart3,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -38,6 +40,8 @@ type ResourceType =
   | "employees"
   | "users"
   | "invoices"
+  | "accounting"
+  | "financialReports"
   | "settings";
 
 type PermissionLevel = "none" | "read" | "write";
@@ -51,6 +55,8 @@ const resourceIcons: Record<ResourceType, React.ElementType> = {
   employees: UserCog,
   users: Shield,
   invoices: FileText,
+  accounting: BookOpen,
+  financialReports: BarChart3,
   settings: Lock,
 };
 
@@ -65,6 +71,11 @@ const resourcePermissionMap: Record<
   employees: { read: "EMPLOYEES_READ", write: "EMPLOYEES_WRITE" },
   users: { read: "USERS_READ", write: "USERS_WRITE" },
   invoices: { read: "INVOICES_READ", write: "INVOICES_WRITE" },
+  accounting: { read: "ACCOUNTING_READ", write: "ACCOUNTING_WRITE" },
+  financialReports: {
+    read: "FINANCIAL_REPORTS_READ",
+    write: "FINANCIAL_REPORTS_READ",
+  },
   settings: { read: "SETTINGS_READ", write: "SETTINGS_WRITE" },
 };
 
@@ -75,6 +86,8 @@ const RESOURCE_ORDER: ResourceType[] = [
   "products",
   "services",
   "invoices",
+  "accounting",
+  "financialReports",
   "employees",
   "users",
   "settings",
